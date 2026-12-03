@@ -11,11 +11,11 @@ logger:
 
 api:
   encryption:
-    key: ""
+    key: "V5ljrb66ifpoQOA/cBkhEZc8NeJAAhevoQ6B9cymlsQ=" # example key, you are supposed to generate a new one
 
 ota:
   - platform: esphome
-    password: ""
+    password: "1acd8fee0f03cee556649b5b576a4289" # example passwd, you are supposed to generate a new one
 
 wifi:
   ssid: !secret wifi_ssid
@@ -39,7 +39,7 @@ spi:
   mosi_pin: GPIO15
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: github://m5stack/esphome-yaml
     components: [ axp192 ]
     refresh: 0s
 
@@ -91,17 +91,21 @@ binary_sensor:
     name: "Button B"
 
 output:
-  # LCD backlight brightness, driven through the AXP192 DCDC3 rail
+  # LCD backlight brightness. On the StickC Plus, LDO2 is wired to LCD_BL_VCC
+  # (DCDC3 is not connected to the display on this board, unlike the Core2).
   - platform: axp192
     type: range
-    channel: DCDC3
+    channel: DLDO2
     id: lcd_backlight_output
     min_voltage: 2500
     max_voltage: 3300
 
-  # ST7789v2 display logic / VCI power rail
+  # ST7789v2 panel logic power. On the StickC Plus, LDO3 is wired to
+  # LCD_LOGIC_VCC. AXP192::setup() disables LDO3 at boot (it's the Core2's
+  # vibration motor rail), so this output/light must turn it back on before
+  # the display is initialized.
   - platform: axp192
-    channel: DLDO2
+    channel: DLDO3
     id: lcd_power
     voltage: 3000
 
@@ -137,6 +141,9 @@ remote_transmitter:
 display:
   - platform: st7789v
     model: "TTGO TDisplay 135x240" # 1.14" 135x240 ST7789v2 panel used on the StickC Plus
+    # The TTGO TDisplay preset assumes backlight_pin GPIO4, which isn't wired
+    # on the StickC Plus (backlight is the AXP192 LDO2 rail above instead).
+    backlight_pin: no
     cs_pin: GPIO5
     dc_pin: GPIO23
     reset_pin: GPIO18
