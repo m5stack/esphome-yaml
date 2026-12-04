@@ -1,0 +1,696 @@
+# Settings and device-control bindings for Tab5 HMI.
+
+substitutions:
+  saver_image_url_entity: input_text.saver_wallpaper
+
+  saver_image_url_landscape_entity: input_text.saver_wallpaper_wide
+  saver_portrait_url: "http://homeassistant.local:8123/local/saver-portrait.jpg"
+  saver_landscape_url: "http://homeassistant.local:8123/local/saver-landscape.jpg"
+  # online_image.update() downloads synchronously on loopTask. Keep remote
+  # wallpaper fetching opt-in until ESPHome provides a non-blocking update path.
+  saver_remote_wallpaper: "false"
+
+globals:
+  - id: backlight_user_percent
+    type: float
+    restore_value: true
+    initial_value: "70"
+
+  - id: saver_brightness
+    type: float
+    restore_value: false
+    initial_value: "20"
+  - id: saver_active
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+  - id: ui_sync_ready
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+  - id: saver_portrait_requested
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: saver_landscape_requested
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: saver_portrait_applied
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: saver_landscape_applied
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+  - id: saver_portrait_pending
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: saver_landscape_pending
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: saver_portrait_retry_at
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: saver_landscape_retry_at
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: saver_portrait_retry_count
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: saver_landscape_retry_count
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: saver_request_slot
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: saver_error_toast_shown
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+image:
+  - platform: online_image
+    id: saver_bg_portrait
+    url: ${saver_portrait_url}
+    format: JPEG
+    type: RGB565
+    resize: 720x1280
+    buffer_size: 32768
+    on_download_finished:
+      - lambda: |-
+          (void) cached;
+          if (id(saver_request_slot) == 1) {
+            id(saver_portrait_applied) = id(saver_portrait_requested);
+            id(saver_portrait_pending) = false;
+            id(saver_portrait_retry_at) = 0;
+            id(saver_portrait_retry_count) = 0;
+            id(saver_request_slot) = 0;
+            id(background_http_busy) = false;
+          }
+    on_error:
+      - script.execute: {id: report_saver_error, slot: portrait}
+  - platform: online_image
+    id: saver_bg_landscape
+    url: ${saver_landscape_url}
+    format: JPEG
+    type: RGB565
+    resize: 1280x720
+    buffer_size: 32768
+    on_download_finished:
+      - lambda: |-
+          (void) cached;
+          if (id(saver_request_slot) == 2) {
+            id(saver_landscape_applied) = id(saver_landscape_requested);
+            id(saver_landscape_pending) = false;
+            id(saver_landscape_retry_at) = 0;
+            id(saver_landscape_retry_count) = 0;
+            id(saver_request_slot) = 0;
+            id(background_http_busy) = false;
+          }
+    on_error:
+      - script.execute: {id: report_saver_error, slot: landscape}
+
+text_sensor:
+  - platform: homeassistant
+    id: saver_url_portrait
+    entity_id: ${saver_image_url_entity}
+    on_value:
+      - lambda: |-
+          const uint32_t now = millis();
+          if (x.empty()) {
+
+            if (id(saver_request_slot) == 1) {
+              id(saver_request_slot) = 0;
+              id(background_http_busy) = false;
+            }
+            id(saver_bg_portrait)->release();
+            id(saver_portrait_requested).clear();
+            id(saver_portrait_applied).clear();
+            id(saver_portrait_pending) = false;
+            id(saver_portrait_retry_at) = 0;
+            id(saver_portrait_retry_count) = 0;
+            id(saver_error_toast_shown) = false;
+            lv_obj_set_hidden(id(saver_error_toast), true);
+            return;
+          }
+          if (!x.starts_with("http://") && !x.starts_with("https://")) {
+            ESP_LOGW("saver", "Wallpaper (portrait) is not an HTTP URL: %s", x.c_str());
+            if (id(saver_request_slot) == 1) {
+              id(saver_request_slot) = 0;
+              id(background_http_busy) = false;
+            }
+            id(saver_bg_portrait)->release();
+            id(saver_portrait_requested) = x;
+            id(saver_portrait_applied).clear();
+            id(saver_portrait_pending) = false;
+            id(saver_portrait_retry_at) = 0;
+            id(saver_portrait_retry_count) = 0;
+            return;
+          }
+          if (x == id(saver_portrait_requested))
+            return;
+
+          if (x == id(saver_portrait_applied) &&
+              id(saver_bg_portrait)->get_data_start() != nullptr) {
+            id(saver_portrait_requested) = x;
+            id(saver_portrait_pending) = false;
+            id(saver_portrait_retry_at) = 0;
+            id(saver_portrait_retry_count) = 0;
+            return;
+          }
+
+          if (id(saver_request_slot) == 1) {
+            id(saver_request_slot) = 0;
+            id(background_http_busy) = false;
+          }
+          id(saver_bg_portrait)->release();
+          id(saver_portrait_requested) = x;
+          id(saver_portrait_pending) = true;
+          id(saver_portrait_retry_at) = now + 5000;
+          id(saver_portrait_retry_count) = 0;
+          id(saver_error_toast_shown) = false;
+          ESP_LOGI("saver", "Wallpaper (portrait) queued: %s", x.c_str());
+  - platform: homeassistant
+    id: saver_url_landscape
+    entity_id: ${saver_image_url_landscape_entity}
+    on_value:
+      - lambda: |-
+          const uint32_t now = millis();
+          if (x.empty()) {
+            if (id(saver_request_slot) == 2) {
+              id(saver_request_slot) = 0;
+              id(background_http_busy) = false;
+            }
+            id(saver_bg_landscape)->release();
+            id(saver_landscape_requested).clear();
+            id(saver_landscape_applied).clear();
+            id(saver_landscape_pending) = false;
+            id(saver_landscape_retry_at) = 0;
+            id(saver_landscape_retry_count) = 0;
+            id(saver_error_toast_shown) = false;
+            lv_obj_set_hidden(id(saver_error_toast), true);
+            return;
+          }
+          if (!x.starts_with("http://") && !x.starts_with("https://")) {
+            ESP_LOGW("saver", "Wallpaper (landscape) is not an HTTP URL: %s", x.c_str());
+            if (id(saver_request_slot) == 2) {
+              id(saver_request_slot) = 0;
+              id(background_http_busy) = false;
+            }
+            id(saver_bg_landscape)->release();
+            id(saver_landscape_requested) = x;
+            id(saver_landscape_applied).clear();
+            id(saver_landscape_pending) = false;
+            id(saver_landscape_retry_at) = 0;
+            id(saver_landscape_retry_count) = 0;
+            return;
+          }
+          if (x == id(saver_landscape_requested))
+            return;
+
+          if (x == id(saver_landscape_applied) &&
+              id(saver_bg_landscape)->get_data_start() != nullptr) {
+            id(saver_landscape_requested) = x;
+            id(saver_landscape_pending) = false;
+            id(saver_landscape_retry_at) = 0;
+            id(saver_landscape_retry_count) = 0;
+            return;
+          }
+
+          if (id(saver_request_slot) == 2) {
+            id(saver_request_slot) = 0;
+            id(background_http_busy) = false;
+          }
+          id(saver_bg_landscape)->release();
+          id(saver_landscape_requested) = x;
+          id(saver_landscape_pending) = true;
+          id(saver_landscape_retry_at) = now + 5000;
+          id(saver_landscape_retry_count) = 0;
+          id(saver_error_toast_shown) = false;
+          ESP_LOGI("saver", "Wallpaper (landscape) queued: %s", x.c_str());
+
+  - platform: sendspin
+    id: pairing_code_raw
+    type: pairing_code
+    internal: true
+    on_value:
+      - lambda: |-
+          if (x.empty()) {
+
+            lv_obj_set_hidden(id(pairing_overlay), true);
+            lv_label_set_text(id(pairing_state), "None");
+            lv_label_set_text(id(pairing_code), "0000 0000");
+            return;
+          }
+
+          std::string grouped = x.substr(0, 13);
+          if (grouped.size() > 4)
+            grouped.insert(4, " ");
+
+          lv_label_set_text(id(pairing_code), grouped.c_str());
+          lv_label_set_text(id(pairing_state), grouped.c_str());
+
+          lv_obj_set_hidden(id(pairing_overlay), false);
+
+switch:
+  - platform: sendspin
+    id: sendspin_enabled
+    type: enabled
+    name: "Sendspin"
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: sendspin
+    id: sendspin_unpaired_access
+    type: unpaired_access
+    name: "Sendspin unpaired access"
+    restore_mode: RESTORE_DEFAULT_ON
+
+script:
+  - id: screen_wake
+    mode: restart
+    then:
+      - lambda: |-
+          id(saver_dismiss_request) = 0;
+          id(saver_active) = false;
+          id(screen_off_active) = false;
+
+          lv_obj_set_hidden(id(saver_scrim), false);
+          lv_obj_set_hidden(id(saver_clock), false);
+          lv_obj_set_hidden(id(saver_overlay), true);
+
+          const float percent = id(backlight_user_percent);
+          if (percent < 1.0f)
+            id(backlight)->turn_off().perform();
+          else
+            id(backlight)->turn_on().set_brightness(percent / 100.0f).perform();
+
+          lv_display_trigger_activity(lv_display_get_default());
+
+  - id: report_saver_error
+    mode: restart
+    parameters:
+      slot: string
+    then:
+      - lambda: |-
+          const bool portrait = slot == "portrait";
+
+          if (id(saver_request_slot) == (portrait ? 1 : 2)) {
+            id(saver_request_slot) = 0;
+            id(background_http_busy) = false;
+          }
+
+          const int attempt = portrait ? id(saver_portrait_retry_count)
+                                       : id(saver_landscape_retry_count);
+          const uint32_t retry_delay = attempt == 0 ? 30000 : (attempt == 1 ? 60000 : 300000);
+          if (portrait) {
+            id(saver_portrait_retry_count) = attempt + 1;
+            id(saver_portrait_retry_at) = millis() + retry_delay;
+          } else {
+            id(saver_landscape_retry_count) = attempt + 1;
+            id(saver_landscape_retry_at) = millis() + retry_delay;
+          }
+
+          ESP_LOGW("saver", "Wallpaper (%s) failed to download or decode", slot.c_str());
+          ESP_LOGW("saver", "Wallpaper (%s) retry %d in %u s", slot.c_str(), attempt + 1,
+                   static_cast<unsigned>(retry_delay / 1000));
+
+          if (portrait && id(saver_bg_portrait)->get_data_start() == nullptr)
+            lv_obj_set_hidden(id(saver_image), true);
+          if (!portrait && id(saver_bg_landscape)->get_data_start() == nullptr)
+            lv_obj_set_hidden(id(saver_image), true);
+
+          if (id(saver_active) && !id(screen_off_active) && millis() > 60000 &&
+              !id(saver_error_toast_shown)) {
+            id(saver_error_toast_shown) = true;
+            lv_obj_set_hidden(id(saver_error_toast), false);
+          }
+      - delay: 6s
+      - lvgl.obj.update: {id: saver_error_toast, hidden: true}
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          if (!${saver_remote_wallpaper})
+            return;
+
+          const uint32_t now = millis();
+          if (id(saver_request_slot) != 0 ||
+              id(background_http_busy) ||
+              id(saver_bg_portrait)->is_decoding() ||
+              id(saver_bg_landscape)->is_decoding())
+            return;
+
+          if (wifi::global_wifi_component == nullptr ||
+              !wifi::global_wifi_component->is_connected() ||
+              id(wifi_connected_since) == 0 ||
+              now - id(wifi_connected_since) < 30000 ||
+              id(api_connected_since) == 0 ||
+              now - id(api_connected_since) < 10000 ||
+              api::global_api_server == nullptr ||
+              !api::global_api_server->is_connected())
+            return;
+
+          const bool wide = id(ui_rotation_applied) == 90 || id(ui_rotation_applied) == 270;
+          const bool portrait_due = id(saver_portrait_pending) &&
+                                    static_cast<int32_t>(now - id(saver_portrait_retry_at)) >= 0;
+          const bool landscape_due = id(saver_landscape_pending) &&
+                                     static_cast<int32_t>(now - id(saver_landscape_retry_at)) >= 0;
+
+          int slot = 0;
+          if (wide) {
+            if (landscape_due)
+              slot = 2;
+            else if (portrait_due)
+              slot = 1;
+          } else {
+            if (portrait_due)
+              slot = 1;
+            else if (landscape_due)
+              slot = 2;
+          }
+          if (slot == 0)
+            return;
+
+          const std::string url = slot == 1 ? id(saver_url_portrait).state
+                                            : id(saver_url_landscape).state;
+          if (url.empty()) {
+            if (slot == 1)
+              id(saver_portrait_pending) = false;
+            else
+              id(saver_landscape_pending) = false;
+            return;
+          }
+
+          id(saver_request_slot) = slot;
+          id(background_http_busy) = true;
+          if (slot == 1) {
+            ESP_LOGI("saver", "Downloading portrait wallpaper after network settling: %s",
+                     url.c_str());
+            id(saver_bg_portrait)->set_url(url);
+            id(saver_bg_portrait)->update();
+          } else {
+            ESP_LOGI("saver", "Downloading landscape wallpaper after network settling: %s",
+                     url.c_str());
+            id(saver_bg_landscape)->set_url(url);
+            id(saver_bg_landscape)->update();
+          }
+
+  - interval: 250ms
+    then:
+      - lambda: |-
+          const bool wide = id(ui_rotation_applied) == 90 || id(ui_rotation_applied) == 270;
+          image::Image *want = nullptr;
+          if (wide && id(saver_bg_landscape)->get_data_start() != nullptr)
+            want = id(saver_bg_landscape);
+          else if (!wide && id(saver_bg_portrait)->get_data_start() != nullptr)
+            want = id(saver_bg_portrait);
+
+          static const void *applied = reinterpret_cast<const void *>(-1);
+          static bool applied_hidden = false;
+          if (want == applied && (want != nullptr) == !applied_hidden)
+            return;
+          applied = want;
+          applied_hidden = want == nullptr;
+          if (want == nullptr) {
+            lv_obj_set_hidden(id(saver_image), true);
+            return;
+          }
+          lv_image_set_inner_align(id(saver_image), LV_IMAGE_ALIGN_COVER);
+          lv_image_set_src(id(saver_image), want);
+          lv_obj_set_hidden(id(saver_image), false);
+
+      - if:
+          condition:
+            lambda: return id(saver_dismiss_request) != 0;
+          then:
+            - script.execute: screen_wake
+
+      - if:
+          condition:
+            lambda: return !id(ui_sync_ready) && millis() > 1500;
+          then:
+            - lambda: |-
+
+                auto set_percent = [](lv_obj_t *slider, float percent) {
+                  id(brightness_request) = -1.0f;
+                  id(device_volume_request) = -1.0f;
+                  lv_slider_set_value(slider, static_cast<int>(lroundf(percent)), LV_ANIM_OFF);
+                  id(brightness_request) = -1.0f;
+                  id(device_volume_request) = -1.0f;
+                };
+
+                const int brightness =
+                    clamp(static_cast<int>(lroundf(id(backlight_user_percent))), 10, 100);
+                id(backlight_user_percent) = brightness;
+
+                id(backlight)->turn_on().set_brightness(brightness / 100.0f).perform();
+                set_percent(id(slider_brightness), brightness);
+                auto txt = str_sprintf("%d %%", brightness);
+                lv_label_set_text(id(slider_brightness_value), txt.c_str());
+
+                const int volume = static_cast<int>(lroundf(id(tab5_media_player).volume * 100.0f));
+                set_percent(id(slider_device_volume), volume);
+                txt = str_sprintf("%d %%", volume);
+                lv_label_set_text(id(slider_device_volume_value), txt.c_str());
+
+                const int saver = static_cast<int>(lroundf(id(saver_brightness)));
+                set_percent(id(slider_saver_brightness), saver);
+                txt = str_sprintf("%d %%", saver);
+                lv_label_set_text(id(slider_saver_brightness_value), txt.c_str());
+
+                const int saver_index = clamp(id(saver_timeout_index), 0, 5);
+                const int off_index = clamp(id(screen_off_timeout_index), 0, 5);
+                id(saver_timeout_index) = saver_index;
+                id(screen_off_timeout_index) = off_index;
+                lv_dropdown_set_selected(id(select_saver_timeout)->obj, saver_index);
+                lv_dropdown_set_selected(id(select_screen_off)->obj, off_index);
+
+                id(saver_active) = false;
+                id(screen_off_active) = false;
+                id(saver_dismiss_request) = 0;
+                lv_obj_set_hidden(id(saver_scrim), false);
+                lv_obj_set_hidden(id(saver_clock), false);
+                lv_obj_set_hidden(id(saver_overlay), true);
+                lv_display_trigger_activity(lv_display_get_default());
+                id(ui_sync_ready) = true;
+
+      - if:
+          condition:
+            lambda: return id(brightness_request) >= 0.0f;
+          then:
+            - lambda: |-
+                id(backlight_user_percent) = id(brightness_request);
+                id(brightness_request) = -1.0f;
+
+                if (!id(saver_active) && !id(screen_off_active))
+                  id(backlight)->turn_on().set_brightness(id(backlight_user_percent) / 100.0f).perform();
+
+      - if:
+          condition:
+            lambda: return id(saver_brightness_request) >= 0.0f;
+          then:
+            - lambda: |-
+                id(saver_brightness) = id(saver_brightness_request);
+                id(saver_brightness_request) = -1.0f;
+
+                if (id(saver_active) && !id(screen_off_active)) {
+                  if (id(saver_brightness) < 1.0f)
+                    id(backlight)->turn_off().perform();
+                  else
+                    id(backlight)->turn_on().set_brightness(id(saver_brightness) / 100.0f).perform();
+                }
+
+      - if:
+          condition:
+            lambda: |-
+              return id(device_volume_request) >= 0.0f &&
+                     fabsf(id(device_volume_request) -
+                           id(tab5_media_player).volume * 100.0f) >= 1.0f;
+          then:
+            - media_player.volume_set:
+                id: tab5_media_player
+                volume: !lambda "return id(device_volume_request) / 100.0f;"
+            - globals.set:
+                id: device_volume_request
+                value: "-1.0"
+      - if:
+          condition:
+            lambda: return id(device_volume_request) >= 0.0f;
+          then:
+            - globals.set:
+                id: device_volume_request
+                value: "-1.0"
+
+      - if:
+          condition:
+            lambda: return id(sendspin_enabled_request) >= 0;
+          then:
+            - if:
+                condition:
+                  lambda: return id(sendspin_enabled_request) == 1;
+                then:
+                  - switch.turn_on: sendspin_enabled
+                else:
+                  - switch.turn_off: sendspin_enabled
+            - globals.set:
+                id: sendspin_enabled_request
+                value: "-1"
+      - if:
+          condition:
+            lambda: return id(unpaired_access_request) >= 0;
+          then:
+            - if:
+                condition:
+                  lambda: return id(unpaired_access_request) == 1;
+                then:
+                  - switch.turn_on: sendspin_unpaired_access
+                else:
+                  - switch.turn_off: sendspin_unpaired_access
+            - globals.set:
+                id: unpaired_access_request
+                value: "-1"
+
+      - if:
+          condition:
+            lambda: return id(pairing_confirm_request) != 0;
+          then:
+            - globals.set:
+                id: pairing_confirm_request
+                value: "0"
+            - sendspin.confirm_pairing_window: sendspin_hub
+            - lvgl.obj.update: {id: pairing_overlay, hidden: true}
+      - if:
+          condition:
+            lambda: return id(pairing_cancel_request) != 0;
+          then:
+            - globals.set:
+                id: pairing_cancel_request
+                value: "0"
+            - sendspin.cancel_pairing_window: sendspin_hub
+            - lvgl.obj.update: {id: pairing_overlay, hidden: true}
+
+      - lambda: |-
+
+          if (!id(ui_sync_ready))
+            return;
+
+          if (!id(saver_active) && !id(screen_off_active) &&
+              id(brightness_request) < 0.0f &&
+              id(backlight).remote_values.is_on()) {
+            const int percent = clamp(
+                static_cast<int>(lroundf(id(backlight).remote_values.get_brightness() * 100.0f)), 10,
+                100);
+            if (lv_slider_get_value(id(slider_brightness)) != percent) {
+              id(backlight_user_percent) = percent;
+
+              id(brightness_request) = -1.0f;
+              lv_slider_set_value(id(slider_brightness), percent, LV_ANIM_OFF);
+              id(brightness_request) = -1.0f;
+            }
+          }
+
+          if (id(device_volume_request) < 0.0f) {
+            const int percent =
+                static_cast<int>(lroundf(id(tab5_media_player).volume * 100.0f));
+            if (lv_slider_get_value(id(slider_device_volume)) != percent) {
+              id(device_volume_request) = -1.0f;
+              lv_slider_set_value(id(slider_device_volume), percent, LV_ANIM_OFF);
+              id(device_volume_request) = -1.0f;
+            }
+          }
+
+      - lambda: |-
+          const bool enabled = id(sendspin_enabled).state;
+          if (lv_obj_has_state(id(switch_sendspin), LV_STATE_CHECKED) != enabled) {
+            if (enabled)
+              lv_obj_add_state(id(switch_sendspin), LV_STATE_CHECKED);
+            else
+              lv_obj_remove_state(id(switch_sendspin), LV_STATE_CHECKED);
+          }
+
+          const bool unpaired = id(sendspin_unpaired_access).state;
+          if (lv_obj_has_state(id(switch_unpaired_access), LV_STATE_CHECKED) != unpaired) {
+            if (unpaired)
+              lv_obj_add_state(id(switch_unpaired_access), LV_STATE_CHECKED);
+            else
+              lv_obj_remove_state(id(switch_unpaired_access), LV_STATE_CHECKED);
+          }
+
+  - interval: 1s
+    then:
+      - lambda: |-
+
+          if (id(va).is_running() || id(voice_phase) != 0) {
+            if (id(saver_active) || id(screen_off_active))
+              id(screen_wake)->execute();
+            lv_display_trigger_activity(lv_display_get_default());
+            return;
+          }
+
+          const uint32_t idle =
+              lv_display_get_inactive_time(lv_display_get_default()) / 1000;
+
+          static const uint32_t DIM_TIMEOUTS[] = {0, 30, 60, 300, 600, 1800};
+          static const uint32_t OFF_TIMEOUTS[] = {0, 60, 300, 600, 1800, 3600};
+          const int dim_index = id(saver_timeout_index);
+          const int off_index = id(screen_off_timeout_index);
+          const uint32_t dim_after =
+              (dim_index >= 0 && dim_index < static_cast<int>(sizeof(DIM_TIMEOUTS) /
+                                                               sizeof(DIM_TIMEOUTS[0])))
+                  ? DIM_TIMEOUTS[dim_index]
+                  : 300;
+          const uint32_t off_after =
+              (off_index >= 0 && off_index < static_cast<int>(sizeof(OFF_TIMEOUTS) /
+                                                               sizeof(OFF_TIMEOUTS[0])))
+                  ? OFF_TIMEOUTS[off_index]
+                  : 0;
+
+          if ((id(saver_active) || id(screen_off_active)) && idle < 2) {
+            id(screen_wake)->execute();
+            return;
+          }
+
+          auto apply_light = [](float percent) {
+            if (percent < 1.0f)
+              id(backlight)->turn_off().perform();
+            else
+              id(backlight)->turn_on().set_brightness(percent / 100.0f).set_transition_length(250).perform();
+          };
+
+          if (off_after != 0 && idle >= off_after) {
+            if (!id(screen_off_active)) {
+              id(saver_active) = true;
+              id(screen_off_active) = true;
+
+              lv_obj_set_hidden(id(saver_overlay), false);
+              lv_obj_set_hidden(id(saver_scrim), true);
+              lv_obj_set_hidden(id(saver_clock), true);
+              id(backlight)->turn_off().perform();
+            }
+            return;
+          }
+
+          if (dim_after != 0 && idle >= dim_after) {
+            if (!id(saver_active)) {
+              id(saver_active) = true;
+              id(screen_off_active) = false;
+
+              lv_obj_set_hidden(id(saver_overlay), false);
+              lv_obj_set_hidden(id(saver_scrim), false);
+              lv_obj_set_hidden(id(saver_clock), false);
+              apply_light(id(saver_brightness));
+            }
+            return;
+          }

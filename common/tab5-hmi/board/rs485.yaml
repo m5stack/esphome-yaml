@@ -1,0 +1,18 @@
+# Tab5 half-duplex RS-485 on GPIO20/21 with direction on GPIO34.
+
+uart:
+  - id: rs485_bus
+    tx_pin: GPIO20
+    rx_pin: GPIO21
+    baud_rate: 9600
+
+    debug:
+      direction: RX
+
+modbus:
+  - id: rs485
+    uart_id: rs485_bus
+    flow_control_pin:
+      number: GPIO34
+      ignore_strapping_warning: true
+    send_wait_time: 200ms

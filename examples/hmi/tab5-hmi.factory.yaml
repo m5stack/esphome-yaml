@@ -1,0 +1,15 @@
+# Tab5 factory configuration; ILI9881C is the default panel variant.
+# Select another panel with: esphome -s display_variant st7123 compile ...
+packages:
+  m5stack-tab5-hmi: !include ../../common/tab5-hmi/tab5-hmi-base.yaml
+esphome:
+  name_add_mac_suffix: true
+  project:
+    name: m5stack.tab5-hmi
+    version: 2026.12.0
+dashboard_import:
+  package_import_url: github://m5stack/esphome-yaml/common/tab5-hmi/tab5-hmi-base.yaml@main
+wifi:
+  ap:
+captive_portal:
+improv_serial:

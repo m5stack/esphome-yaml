@@ -1,0 +1,42 @@
+# M5Stack Tab5 HMI package entry: defaults, packages, and external components.
+
+substitutions:
+  display_variant: ili9881c
+  ina226_address: "0x41"
+  cpu_frequency: 360MHz
+  ui_rotation: "0"
+  log_level: INFO
+
+packages:
+  - !include board/display/${display_variant}.yaml
+  - !include board/backlight.yaml
+  - !include board/expander.yaml
+  - !include board/power.yaml
+  - !include board/imu.yaml
+  - !include board/rtc.yaml
+  - !include board/rs485.yaml
+  - !include board/audio.yaml
+  - !include board/core.yaml
+  - !include services/media-player.yaml
+  - !include services/voice-assistant.yaml
+  - !include ui/bind-voice.yaml
+  - !include ui/bind-voice-meter.yaml
+  - !include ui/bind-media.yaml
+  - !include ui/bind-settings.yaml
+  - !include ui/bind-status.yaml
+  - !include ui/layout.yaml
+  - !include ui/splash.yaml
+  - !include ui/bindings.yaml
+  - !include ui/bind-rotation.yaml
+  - !include theme/colors-home-assistant.yaml
+  - !include theme/google-sans.yaml
+  - !include theme/mdi-glyphs.yaml
+  - !include theme/mdi-icons.yaml
+
+external_components:
+  # Material 3 widget set, not upstream yet.
+  - source: github://m5stack/esphome@feat-md3-widget
+    components: [material_design3]
+  # Shared I2S bus for the ES7210 and ES8388 with echo cancellation; not upstream.
+  - source: github://n-IA-hane/esphome-audio-stack@v2026.11.0
+    components: [esp_audio_stack, esp_aec]

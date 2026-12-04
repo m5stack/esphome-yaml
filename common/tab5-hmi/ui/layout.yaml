@@ -1,0 +1,3343 @@
+# LVGL layout for the Tab5 HMI dashboard.
+
+substitutions:
+  tab5_display_size: 5 inch
+
+  lvgl_buffer_size: "100%"
+
+  color_scheme: "light"
+
+  no_artwork_url: "https://raw.githubusercontent.com/m5stack/esphome-yaml/main/img/no-artwork.png"
+
+material_design3:
+  display_size: ${tab5_display_size}
+  primary: ${ha_primary}
+  on_primary: ${ha_onprimary}
+  primary_container: ${ha_primarycontainer}
+  on_primary_container: ${ha_onprimarycontainer}
+  secondary_container: ${ha_secondarycontainer}
+  on_secondary_container: ${ha_onsecondarycontainer}
+  surface: ${ha_surface}
+  surface_container: ${ha_surfacecontainer}
+  surface_container_low: ${ha_surfacecontainerlow}
+  surface_container_high: ${ha_surfacecontainerhigh}
+  surface_container_highest: ${ha_surfacecontainerhighest}
+  on_surface: ${ha_onsurface}
+  on_surface_variant: ${ha_onsurfacevariant}
+  outline: ${ha_outline}
+  outline_variant: ${ha_outlinevariant}
+  shadow: ${ha_shadow}
+  inverse_surface: ${ha_inversesurface}
+  inverse_on_surface: ${ha_inverseonsurface}
+  inverse_primary: ${ha_inverseprimary}
+  error: ${ha_error}
+  on_error: ${ha_onerror}
+
+  dark:
+    primary: ${ha_dark_primary}
+    on_primary: ${ha_dark_onprimary}
+    primary_container: ${ha_dark_primarycontainer}
+    on_primary_container: ${ha_dark_onprimarycontainer}
+    secondary_container: ${ha_dark_secondarycontainer}
+    on_secondary_container: ${ha_dark_onsecondarycontainer}
+    surface: ${ha_dark_surface}
+    surface_container_low: ${ha_dark_surfacecontainerlow}
+    surface_container: ${ha_dark_surfacecontainer}
+    surface_container_high: ${ha_dark_surfacecontainerhigh}
+    surface_container_highest: ${ha_dark_surfacecontainerhighest}
+    on_surface: ${ha_dark_onsurface}
+    on_surface_variant: ${ha_dark_onsurfacevariant}
+    outline: ${ha_dark_outline}
+    outline_variant: ${ha_dark_outlinevariant}
+    shadow: ${ha_dark_shadow}
+    inverse_surface: ${ha_dark_inversesurface}
+    inverse_on_surface: ${ha_dark_inverseonsurface}
+    inverse_primary: ${ha_dark_inverseprimary}
+    error: ${ha_dark_error}
+    on_error: ${ha_dark_onerror}
+  font_display_small: google_sans_32
+  font_headline_medium: google_sans_28
+  font_headline_small: google_sans_24
+  font_title_large: google_sans_22
+  font_title_medium: google_sans_16_bold
+  font_title_small: google_sans_14_bold
+  font_body_large: google_sans_16
+  font_body_medium: google_sans_14
+  font_label_large: google_sans_14_bold
+  font_label_medium: google_sans_12_bold
+  font_icon_18: mdi_18
+  font_icon: mdi_24
+
+image:
+  - platform: file
+    id: no_artwork
+    file: ${no_artwork_url}
+    type: RGB565
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          const int mode = id(ui_theme_mode);
+
+          const bool dark = mode == 1 ? false : mode == 2 ? true
+                                                         : std::string("${color_scheme}") == "dark";
+
+          static int applied = -1;
+          if (applied == (dark ? 1 : 0))
+            return;
+          applied = dark ? 1 : 0;
+
+          const uint32_t seg_on = ${ha_primarycontainer};
+          const uint32_t seg_on_text = ${ha_onprimarycontainer};
+          const uint32_t seg_off_text = ${ha_onsurfacevariant};
+
+          const int shown = mode >= 0 ? mode : (dark ? 2 : 1);
+          lv_obj_t *segments[2] = {id(seg_theme_dark), id(seg_theme_light)};
+          const int segment_mode[2] = {2, 1};
+          for (int i = 0; i < 2; i++) {
+            const bool selected = shown == segment_mode[i];
+            lv_obj_set_style_bg_color(segments[i], lv_color_hex(seg_on), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(segments[i], selected ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
+            lv_obj_set_style_text_color(segments[i], lv_color_hex(selected ? seg_on_text : seg_off_text),
+                                        LV_PART_MAIN);
+          }
+
+          material_design3::scheme::apply(dark);
+          material_design3::scheme::remap_widgets(dark);
+
+globals:
+  - id: ui_page
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: ui_scroll_home
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: ui_scroll_rooms
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: ui_scroll_music
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: ui_scroll_climate
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: ui_scroll_system
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: ui_greeting
+    type: int
+    restore_value: false
+    initial_value: "-1"
+
+  - id: lamp_floor_last
+    type: float
+    restore_value: false
+    initial_value: "70"
+  - id: lamp_spot_last
+    type: float
+    restore_value: false
+    initial_value: "49"
+
+  - id: voice_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: music_command
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: music_volume_request
+    type: float
+    restore_value: false
+    initial_value: "-1"
+
+  - id: music_mute_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: music_shuffle_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: music_repeat_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: brightness_request
+    type: float
+    restore_value: false
+    initial_value: "-1"
+  - id: device_volume_request
+    type: float
+    restore_value: false
+    initial_value: "-1"
+
+  - id: sendspin_enabled_request
+    type: int
+    restore_value: false
+    initial_value: "-1"
+  - id: unpaired_access_request
+    type: int
+    restore_value: false
+    initial_value: "-1"
+
+  - id: rotation_index_request
+    type: int
+    restore_value: false
+    initial_value: "-1"
+
+  - id: ui_theme_mode
+    type: int
+    restore_value: true
+    initial_value: "-1"
+
+  - id: saver_timeout_index
+    type: int
+    restore_value: true
+    initial_value: "3"
+  - id: screen_off_timeout_index
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: saver_brightness_request
+    type: float
+    restore_value: false
+    initial_value: "-1"
+
+  - id: screen_off_active
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+  - id: saver_dismiss_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: pairing_confirm_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: pairing_cancel_request
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+script:
+  - id: layout_player
+    parameters:
+      wide: bool
+    then:
+      - if:
+          condition:
+            lambda: return wide;
+          then:
+            - lvgl.obj.update:
+                id: music_page
+                layout:
+                  flex_flow: row
+                  flex_align_main: center
+                  flex_align_cross: center
+                height: 100%
+
+            - lvgl.obj.update: {id: player_stack, width: 0}
+            - lambda: lv_obj_set_flex_grow(id(player_stack), 1);
+          else:
+            - lvgl.obj.update:
+                id: music_page
+                layout:
+                  flex_flow: column
+                  flex_align_main: center
+                  flex_align_cross: center
+                height: 100%
+            - lvgl.obj.update: {id: player_stack, width: 100%}
+            - lambda: lv_obj_set_flex_grow(id(player_stack), 0);
+
+  - id: layout_settings
+    parameters:
+      wide: bool
+    then:
+      - lambda: |-
+          lv_obj_set_width(id(settings_page), lv_pct(100));
+          lv_obj_set_flex_align(id(settings_page), LV_FLEX_ALIGN_START,
+                                wide ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START,
+                                LV_FLEX_ALIGN_START);
+          lv_label_set_text(id(settings_subtitle),
+                            wide ? "M5Stack Tab5 · 1280 × 720 · Material 3"
+                                 : "M5Stack Tab5 · 720 × 1280 · Material 3");
+
+          lv_obj_t *cards[] = {id(card_screen), id(card_screensaver),
+                               id(card_sendspin), id(card_about)};
+          for (lv_obj_t *card : cards)
+            lv_obj_set_width(card, wide ? 920 : lv_pct(100));
+          lv_obj_set_style_pad_row(id(card_screen), 8, LV_PART_MAIN);
+          lv_obj_set_style_pad_row(id(card_screensaver), 8, LV_PART_MAIN);
+
+          auto cut_slider_row = [wide](lv_obj_t *row, lv_obj_t *identity,
+                                       lv_obj_t *slider, lv_obj_t *value) {
+
+            lv_obj_set_height(row, LV_SIZE_CONTENT);
+            lv_obj_set_style_min_height(row, wide ? 72 : 0, LV_PART_MAIN);
+            lv_obj_set_style_pad_top(row, 8, LV_PART_MAIN);
+            lv_obj_set_style_pad_bottom(row, wide ? 8 : 0, LV_PART_MAIN);
+            lv_obj_set_style_pad_row(row, wide ? 0 : 8, LV_PART_MAIN);
+            lv_obj_set_style_pad_column(row, wide ? 16 : 8, LV_PART_MAIN);
+            lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+            if (wide) {
+              lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+              lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                                    LV_FLEX_ALIGN_CENTER);
+
+              lv_obj_set_width(identity, 340);
+              lv_obj_set_width(slider, 0);
+              lv_obj_set_flex_grow(slider, 1);
+
+              lv_obj_set_width(value, 88);
+              lv_obj_move_to_index(slider, 1);
+            } else {
+              lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+              lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN,
+                                    LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+              lv_obj_set_width(identity, LV_SIZE_CONTENT);
+              lv_obj_set_width(slider, lv_pct(100));
+              lv_obj_set_flex_grow(slider, 0);
+              lv_obj_set_width(value, LV_SIZE_CONTENT);
+              lv_obj_move_to_index(slider, 2);
+            }
+          };
+
+          auto cut_control_row = [wide](lv_obj_t *row, lv_obj_t *identity,
+                                        lv_obj_t *control) {
+            lv_obj_set_height(row, LV_SIZE_CONTENT);
+            lv_obj_set_style_min_height(row, wide ? 72 : 0, LV_PART_MAIN);
+            lv_obj_set_style_pad_top(row, 8, LV_PART_MAIN);
+            lv_obj_set_style_pad_bottom(row, wide ? 8 : 0, LV_PART_MAIN);
+            lv_obj_set_style_pad_column(row, 16, LV_PART_MAIN);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN,
+                                  LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+            lv_obj_set_width(identity, wide ? 340 : LV_SIZE_CONTENT);
+
+            if (control != nullptr) {
+              lv_obj_set_width(control, 240);
+              lv_obj_set_style_pad_column(control, 8, LV_PART_MAIN);
+            }
+          };
+
+          cut_slider_row(id(row_brightness), id(identity_brightness),
+                         id(slider_brightness), id(slider_brightness_value));
+          cut_slider_row(id(row_device_volume), id(identity_device_volume),
+                         id(slider_device_volume), id(slider_device_volume_value));
+          cut_control_row(id(row_rotation), id(identity_rotation),
+                          id(select_rotation)->obj);
+          cut_control_row(id(row_theme), id(identity_theme), nullptr);
+          cut_control_row(id(row_saver_timeout), id(identity_saver_timeout),
+                          id(select_saver_timeout)->obj);
+          cut_slider_row(id(row_saver_brightness), id(identity_saver_brightness),
+                         id(slider_saver_brightness), id(slider_saver_brightness_value));
+          cut_control_row(id(row_screen_off), id(identity_screen_off),
+                          id(select_screen_off)->obj);
+          lv_obj_update_layout(id(settings_page));
+
+  - id: save_page_scroll
+    then:
+      - lambda: |-
+          lv_obj_t *body = lv_obj_get_parent(id(music_page));
+          const int y = lv_obj_get_scroll_y(body);
+          switch (id(ui_page)) {
+            case 0: id(ui_scroll_home) = y; break;
+            case 1: id(ui_scroll_rooms) = y; break;
+            case 2: id(ui_scroll_music) = y; break;
+            case 3: id(ui_scroll_climate) = y; break;
+            case 4: id(ui_scroll_system) = y; break;
+          }
+
+  - id: restore_page_scroll
+    parameters:
+      page: int
+    then:
+      - lambda: |-
+          lv_obj_t *body = lv_obj_get_parent(id(music_page));
+          if (page == 2) {
+            lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLL_CHAIN);
+            lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLL_ELASTIC);
+            lv_obj_remove_flag(body, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+            lv_obj_set_scroll_dir(body, LV_DIR_NONE);
+            lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_OFF);
+            lv_obj_update_layout(body);
+            lv_obj_scroll_to_y(body, 0, LV_ANIM_OFF);
+          } else {
+            lv_obj_set_scroll_dir(body, LV_DIR_ALL);
+            lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
+            lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLL_CHAIN);
+            lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLL_ELASTIC);
+            lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLL_MOMENTUM);
+            lv_obj_update_layout(body);
+
+            int y = 0;
+            switch (page) {
+              case 0: y = id(ui_scroll_home); break;
+              case 1: y = id(ui_scroll_rooms); break;
+              case 3: y = id(ui_scroll_climate); break;
+              case 4: y = id(ui_scroll_system); break;
+            }
+            lv_obj_scroll_to_y(body, y, LV_ANIM_OFF);
+          }
+
+lvgl:
+  displays:
+    - main_display
+  bg_color: ${ha_surface}
+
+  color_depth: 16
+  buffer_size: ${lvgl_buffer_size}
+  full_refresh: false
+  refresh_interval: 16ms
+  draw_rounding: 2
+  log_level: WARN
+
+  widgets:
+    - md3_scaffold:
+        id: app
+
+        status_bar:
+          id: status_bar
+          widgets:
+            - label:
+                id: status_time
+                text: "--:--"
+                text_font: google_sans_12_bold
+                text_color: ${ha_onsurfacevariant}
+            - obj:
+                id: status_system
+                width: SIZE_CONTENT
+                height: SIZE_CONTENT
+                bg_opa: 0
+                border_width: 0
+                pad_all: 0
+                layout:
+                  type: flex
+                  flex_flow: row
+                  flex_align_main: end
+                  flex_align_cross: center
+                  pad_column: 6
+                widgets:
+                  - label:
+                      id: status_wifi
+                      text: ${mdi_wifi}
+                      text_font: mdi_18
+                      text_color: ${ha_onsurfacevariant}
+                  - label:
+                      id: status_battery_icon
+                      text: ${mdi_battery_80}
+                      text_font: mdi_18
+                      text_color: ${ha_onsurfacevariant}
+                  - label:
+                      id: status_battery_text
+                      text: "--"
+                      text_font: google_sans_12
+                      text_color: ${ha_onsurfacevariant}
+
+        app_bar:
+          id: page_bar
+          title: "Welcome"
+          variant: small
+
+          actions:
+            - id: btn_assistant_mic
+              icon: "mdi:microphone"
+              on_click:
+                - lvgl.obj.update: {id: voice_overlay, hidden: false}
+          trailing:
+            - obj:
+                id: room_stats_row
+                hidden: true
+                width: SIZE_CONTENT
+                height: SIZE_CONTENT
+                bg_opa: 0
+                border_width: 0
+                pad_all: 0
+                layout:
+                  type: flex
+                  flex_flow: row
+                  flex_align_main: end
+                  flex_align_cross: center
+                  pad_column: 12
+                widgets:
+                  - obj:
+                      id: stat_temperature
+                      width: SIZE_CONTENT
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: start
+                        flex_align_cross: center
+                        pad_column: 4
+                      widgets:
+                        - label:
+                            text: ${mdi_thermometer}
+                            text_font: mdi_24
+                            text_color: ${ha_temperature}
+                        - label:
+                            id: stat_temperature_text
+                            text: "-- °C"
+                            text_font: google_sans_16
+                            text_color: ${ha_onsurface}
+                  - obj:
+                      id: stat_humidity
+                      width: SIZE_CONTENT
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: start
+                        flex_align_cross: center
+                        pad_column: 4
+                      widgets:
+                        - label:
+                            text: ${mdi_water_percent}
+                            text_font: mdi_24
+                            text_color: ${ha_humidity}
+                        - label:
+                            id: stat_humidity_text
+                            text: "-- %"
+                            text_font: google_sans_16
+                            text_color: ${ha_onsurface}
+
+        navigation:
+          variant: bar
+          destinations:
+            - id: nav_home
+              label: "Home"
+              icon: "mdi:home-outline"
+              active: true
+              on_click:
+                - script.execute: save_page_scroll
+                - globals.set:
+                    id: ui_page
+                    value: "0"
+                - globals.set:
+                    id: ui_greeting
+                    value: "-1"
+                - lvgl.obj.update: {id: home_page, hidden: false}
+                - lvgl.obj.update: {id: dashboard_page, hidden: true}
+                - lvgl.obj.update: {id: music_page, hidden: true}
+                - lvgl.obj.update: {id: settings_page, hidden: true}
+                - lvgl.obj.update: {id: room_stats_row, hidden: true}
+                - lvgl.md3_app_bar.update: {id: page_bar, title: "Welcome"}
+                - script.execute: {id: restore_page_scroll, page: 0}
+            - id: nav_rooms
+              label: "Rooms"
+              icon: "mdi:view-dashboard-outline"
+              on_click:
+                - script.execute: save_page_scroll
+                - globals.set:
+                    id: ui_page
+                    value: "1"
+                - lvgl.obj.update: {id: home_page, hidden: true}
+                - lvgl.obj.update: {id: music_page, hidden: true}
+                - lvgl.obj.update: {id: settings_page, hidden: true}
+                - lvgl.obj.update: {id: dashboard_page, hidden: false}
+                - lvgl.obj.update: {id: room_stats_row, hidden: false}
+                - lvgl.md3_app_bar.update: {id: page_bar, title: "Living room"}
+                - script.execute: {id: restore_page_scroll, page: 1}
+            - id: nav_music
+              label: "Music"
+              icon: "mdi:music-note"
+              on_click:
+                - script.execute: save_page_scroll
+                - globals.set:
+                    id: ui_page
+                    value: "2"
+                - lvgl.obj.update: {id: home_page, hidden: true}
+                - lvgl.obj.update: {id: dashboard_page, hidden: true}
+                - lvgl.obj.update: {id: settings_page, hidden: true}
+                - lvgl.obj.update: {id: music_page, hidden: false}
+                - lvgl.obj.update: {id: room_stats_row, hidden: true}
+                - lvgl.md3_app_bar.update: {id: page_bar, title: "Now playing"}
+                - script.execute: {id: restore_page_scroll, page: 2}
+            - id: nav_climate
+              label: "Climate"
+              icon: "mdi:thermometer"
+              on_click:
+                - script.execute: save_page_scroll
+                - globals.set:
+                    id: ui_page
+                    value: "3"
+                - lvgl.obj.update: {id: home_page, hidden: true}
+                - lvgl.obj.update: {id: music_page, hidden: true}
+                - lvgl.obj.update: {id: settings_page, hidden: true}
+                - lvgl.obj.update: {id: dashboard_page, hidden: false}
+                - lvgl.obj.update: {id: room_stats_row, hidden: false}
+                - lvgl.md3_app_bar.update: {id: page_bar, title: "Living room"}
+                - script.execute: {id: restore_page_scroll, page: 3}
+            - id: nav_system
+              label: "System"
+
+              icon: "mdi:tune"
+              on_click:
+                - script.execute: save_page_scroll
+                - globals.set:
+                    id: ui_page
+                    value: "4"
+                - lvgl.obj.update: {id: home_page, hidden: true}
+                - lvgl.obj.update: {id: dashboard_page, hidden: true}
+                - lvgl.obj.update: {id: music_page, hidden: true}
+                - lvgl.obj.update: {id: settings_page, hidden: false}
+                - lvgl.obj.update: {id: room_stats_row, hidden: true}
+                - lvgl.md3_app_bar.update: {id: page_bar, title: "Settings"}
+                - script.execute: {id: restore_page_scroll, page: 4}
+
+        widgets:
+          - obj:
+              id: home_page
+              width: 100%
+              height: SIZE_CONTENT
+
+              scrollable: false
+              bg_opa: 0
+              border_width: 0
+              pad_all: 0
+              layout:
+                type: flex
+                flex_flow: column
+                flex_align_main: start
+                flex_align_cross: start
+                pad_row: 8
+              widgets:
+                - obj:
+                    id: home_grid
+                    width: 100%
+                    height: SIZE_CONTENT
+                    bg_opa: 0
+                    border_width: 0
+                    pad_all: 0
+                    layout:
+                      type: grid
+
+                      grid_columns:
+                        [FR(1), FR(1), FR(1), FR(1), FR(1), FR(1)]
+
+                      grid_rows:
+                        - content
+                        - content
+                        - content
+                        - content
+                        - content
+                        - content
+                        - content
+                        - content
+                      grid_cell_x_align: stretch
+                      grid_cell_y_align: start
+                      pad_row: 10
+                      pad_column: 10
+
+                    on_size_change:
+                      - lambda: |-
+
+                          lv_display_t *disp = lv_obj_get_display(id(home_grid));
+                          const bool wide =
+                              lv_display_get_horizontal_resolution(disp) >
+                              lv_display_get_vertical_resolution(disp);
+
+                          static int applied = -1;
+                          if (applied == (wide ? 1 : 0))
+                            return;
+                          applied = wide ? 1 : 0;
+
+                          static const int32_t rows_tall[] = {
+                              LV_GRID_CONTENT, LV_GRID_CONTENT, LV_GRID_CONTENT,
+                              LV_GRID_CONTENT, LV_GRID_CONTENT, LV_GRID_CONTENT,
+                              LV_GRID_CONTENT, LV_GRID_CONTENT,
+                              LV_GRID_TEMPLATE_LAST};
+                          static const int32_t rows_wide[] = {
+                              LV_GRID_CONTENT, LV_GRID_CONTENT, LV_GRID_CONTENT,
+                              LV_GRID_CONTENT, LV_GRID_CONTENT,
+                              LV_GRID_TEMPLATE_LAST};
+                          lv_obj_set_style_grid_row_dsc_array(
+                              id(home_grid), wide ? rows_wide : rows_tall,
+                              LV_PART_MAIN);
+
+                          auto place = [](lv_obj_t *tile, int col, int span, int row) {
+                            lv_obj_set_grid_cell(tile, LV_GRID_ALIGN_STRETCH, col, span,
+                                                 LV_GRID_ALIGN_START, row, 1);
+                          };
+
+                          if (wide) {
+                            place(id(card_time), 0, 6, 0);
+
+                            place(id(card_now_playing), 0, 2, 1);
+                            place(id(card_assistant), 2, 2, 1);
+                            place(id(card_weather), 4, 2, 1);
+
+                            place(id(card_calendar), 0, 2, 2);
+                            place(id(fav_living_light), 2, 2, 2);
+                            place(id(fav_air_conditioner), 4, 2, 2);
+
+                            place(id(fav_floor_lamp), 0, 3, 3);
+                            place(id(fav_spotlights), 3, 3, 3);
+                            place(id(quick_actions_row), 0, 6, 4);
+                            lv_obj_add_flag(id(favorites_header), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_add_flag(id(quick_actions_label), LV_OBJ_FLAG_HIDDEN);
+                          } else {
+                            place(id(card_time), 0, 6, 0);
+                            place(id(card_now_playing), 0, 3, 1);
+                            place(id(card_assistant), 3, 3, 1);
+                            place(id(card_weather), 0, 3, 2);
+                            place(id(card_calendar), 3, 3, 2);
+                            place(id(favorites_header), 0, 6, 3);
+                            place(id(fav_living_light), 0, 3, 4);
+                            place(id(fav_air_conditioner), 3, 3, 4);
+                            place(id(fav_floor_lamp), 0, 3, 5);
+                            place(id(fav_spotlights), 3, 3, 5);
+                            place(id(quick_actions_label), 0, 6, 6);
+                            place(id(quick_actions_row), 0, 6, 7);
+                            lv_obj_remove_flag(id(favorites_header), LV_OBJ_FLAG_HIDDEN);
+                            lv_obj_remove_flag(id(quick_actions_label), LV_OBJ_FLAG_HIDDEN);
+                          }
+                          lv_obj_update_layout(id(home_grid));
+                    widgets:
+                      - md3_card:
+                          id: card_time
+                          variant: filled
+                          container: primary_container
+                          content: on_primary_container
+
+                          bg_color: ${ha_primarycontainer}
+                          text_color: ${ha_onprimarycontainer}
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 6
+                          grid_cell_row_pos: 0
+                          widgets:
+                            - obj:
+                                id: time_row
+                                width: 100%
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: time_text
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      bg_opa: 0
+                                      border_width: 0
+                                      pad_all: 0
+                                      layout:
+                                        type: flex
+                                        flex_flow: column
+                                        flex_align_main: start
+                                        flex_align_cross: start
+                                        pad_row: 2
+                                      widgets:
+                                        - label:
+                                            id: home_clock
+                                            text: "--:--"
+                                            text_font: google_sans_28
+                                            text_color: ${ha_onprimarycontainer}
+                                        - label:
+                                            id: home_date
+                                            text: ""
+                                            text_font: google_sans_14
+                                            text_color: ${ha_onprimarycontainer}
+                                  - label:
+                                      text: ${mdi_clock_outline}
+                                      text_font: mdi_32
+                                      text_color: ${ha_onprimarycontainer}
+
+                      - md3_card:
+                          id: card_now_playing
+                          variant: outlined
+                          min_height: 125
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 1
+
+                          on_click:
+                            - lambda: |-
+                                lv_obj_send_event(id(nav_music), LV_EVENT_CLICKED, nullptr);
+                          widgets:
+                            - obj:
+                                id: now_playing_head
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: now_playing_thumb
+                                      width: 48
+                                      height: 48
+                                      radius: 10
+                                      clip_corner: true
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_surfacecontainerhighest}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            id: now_playing_placeholder
+                                            align: CENTER
+                                            text: ${mdi_music_note}
+                                            text_font: mdi_24
+                                            text_color: ${ha_onsurfacevariant}
+                                            opa: 0.35
+                                            y: 2
+                                        - image:
+                                            id: now_playing_art
+                                            hidden: true
+                                            src: no_artwork
+                                            width: 48
+                                            height: 48
+                                  - label:
+                                      id: mini_state_icon
+                                      text: ${mdi_play}
+                                      text_font: mdi_32
+                                      text_color: ${ha_primary}
+
+                            - label:
+                                id: mini_track_title
+                                text: "Nothing playing"
+                                text_font: google_sans_16_bold
+                                text_color: ${ha_onsurface}
+                                width: 100%
+
+                                height: 21
+                                long_mode: DOT
+
+                            - label:
+                                id: mini_track_meta
+                                text: "Tap to open"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                                width: 100%
+                                height: 16
+                                long_mode: DOT
+
+                      - md3_card:
+                          id: card_assistant
+                          variant: outlined
+                          min_height: 125
+                          grid_cell_column_pos: 3
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 1
+                          on_click:
+                            - lvgl.obj.update: {id: voice_overlay, hidden: false}
+                          widgets:
+                            - obj:
+                                id: assistant_head
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: assistant_orb
+                                      width: 48
+                                      height: 48
+                                      radius: 24
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_primarycontainer}
+                                      bg_opa: 1
+
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: ${mdi_microphone}
+                                            text_font: mdi_24
+                                            text_color: ${ha_onprimarycontainer}
+                                  - label:
+                                      text: ${mdi_waveform}
+                                      text_font: mdi_32
+                                      text_color: ${ha_primary}
+
+                                      y: 10
+                            - label:
+                                text: "Voice assistant"
+                                text_font: google_sans_16_bold
+                                text_color: ${ha_onsurface}
+                            - label:
+                                text: "Ask the house"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+
+                      - md3_card:
+                          id: card_weather
+                          variant: outlined
+                          min_height: 125
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 2
+                          widgets:
+                            - obj:
+                                id: weather_temp_row
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 6
+                                widgets:
+                                  - label:
+                                      text: ${mdi_weather_partly_cloudy}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      text: "22°"
+                                      text_font: google_sans_28
+                                      text_color: ${ha_onsurface}
+                            - label:
+                                text: "Partly cloudy"
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurfacevariant}
+                            - label:
+                                text: "H:25°   L:17°"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                      - md3_card:
+                          id: card_calendar
+                          variant: outlined
+                          min_height: 125
+                          grid_cell_column_pos: 3
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 2
+                          title: "Upcoming"
+                          widgets:
+                            - obj:
+                                id: event_row
+                                width: 100%
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 8
+                                widgets:
+                                  - obj:
+                                      id: event_date
+                                      width: 40
+                                      height: 44
+                                      radius: 10
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_secondarycontainer}
+                                      bg_opa: 1
+                                      layout:
+                                        type: flex
+                                        flex_flow: column
+                                        flex_align_main: center
+                                        flex_align_cross: center
+                                        pad_row: 0
+                                      widgets:
+                                        - label:
+                                            text: "—"
+                                            text_font: google_sans_16_bold
+                                            text_color: ${ha_onsecondarycontainer}
+                                        - label:
+                                            text: "—"
+                                            text_font: google_sans_12
+                                            text_color: ${ha_onsecondarycontainer}
+                                  - obj:
+                                      id: event_text
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      bg_opa: 0
+                                      border_width: 0
+                                      pad_all: 0
+                                      layout:
+                                        type: flex
+                                        flex_flow: column
+                                        flex_align_main: center
+                                        flex_align_cross: start
+                                        pad_row: 2
+                                      widgets:
+                                        - label:
+                                            text: "No event"
+                                            text_font: google_sans_14_bold
+                                            text_color: ${ha_onsurface}
+                                        - label:
+                                            text: ""
+                                            text_font: google_sans_12
+                                            text_color: ${ha_onsurfacevariant}
+
+                      - obj:
+                          id: favorites_header
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 6
+                          grid_cell_row_pos: 3
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Favorites"
+                                text_font: google_sans_14_bold
+                                text_color: ${ha_onsurface}
+                            - label:
+                                text: "View all"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+
+                      - md3_card:
+                          id: fav_living_light
+                          variant: filled
+                          container: secondary_container
+                          content: on_secondary_container
+                          min_height: 125
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 4
+
+                          bg_color: ${ha_secondarycontainer}
+                          text_color: ${ha_onsecondarycontainer}
+                          widgets:
+                            - obj:
+                                id: fav_living_header
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: fav_living_icon
+                                      width: 48
+                                      height: 48
+                                      radius: 24
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_light_container}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: ${mdi_lightbulb}
+                                            text_font: mdi_24
+                                            text_color: ${ha_light_on_container}
+
+                                            y: 1
+                                  - obj:
+                                      id: fav_living_badge
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      radius: 10
+                                      border_width: 0
+                                      pad_left: 6
+                                      pad_right: 6
+                                      pad_top: 2
+                                      pad_bottom: 2
+                                      bg_color: ${ha_success_container}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            text: "ON"
+                                            text_font: google_sans_12_bold
+                                            text_color: ${ha_success}
+                            - label:
+                                text: "Living Light"
+                                text_font: google_sans_16_bold
+                                text_color: ${ha_onsecondarycontainer}
+                            - label:
+                                text: "Brightness 75 %"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsecondarycontainer}
+
+                      - md3_card:
+                          id: fav_air_conditioner
+                          variant: outlined
+                          min_height: 125
+                          grid_cell_column_pos: 3
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 4
+                          widgets:
+                            - obj:
+                                id: fav_ac_header
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: fav_ac_icon
+                                      width: 48
+                                      height: 48
+                                      radius: 24
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_surfacecontainerhigh}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: ${mdi_air_conditioner}
+                                            text_font: mdi_24
+                                            text_color: ${ha_onsurfacevariant}
+
+                                            y: 1
+                                  - obj:
+                                      id: fav_ac_badge
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      radius: 10
+                                      border_width: 0
+                                      pad_left: 6
+                                      pad_right: 6
+                                      pad_top: 2
+                                      pad_bottom: 2
+                                      bg_color: ${ha_surfacecontainerhigh}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            text: "OFF"
+                                            text_font: google_sans_12_bold
+                                            text_color: ${ha_onsurfacevariant}
+                            - label:
+                                text: "Air Conditioner"
+                                text_font: google_sans_16_bold
+                                text_color: ${ha_onsurface}
+                            - label:
+                                text: "Living room"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+
+                      - md3_card:
+                          id: fav_floor_lamp
+                          variant: filled
+                          container: secondary_container
+                          content: on_secondary_container
+                          min_height: 125
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 5
+
+                          bg_color: ${ha_secondarycontainer}
+                          text_color: ${ha_onsecondarycontainer}
+                          widgets:
+                            - obj:
+                                id: fav_floor_header
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: fav_floor_icon
+                                      width: 48
+                                      height: 48
+                                      radius: 24
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_light_container}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: ${mdi_floor_lamp}
+                                            text_font: mdi_24
+                                            text_color: ${ha_light_on_container}
+
+                                            y: 1
+                                  - obj:
+                                      id: fav_floor_badge
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      radius: 10
+                                      border_width: 0
+                                      pad_left: 6
+                                      pad_right: 6
+                                      pad_top: 2
+                                      pad_bottom: 2
+                                      bg_color: ${ha_success_container}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            text: "ON"
+                                            text_font: google_sans_12_bold
+                                            text_color: ${ha_success}
+                            - label:
+                                text: "Floor lamp"
+                                text_font: google_sans_16_bold
+                                text_color: ${ha_onsecondarycontainer}
+                            - label:
+                                text: "Brightness 70 %"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsecondarycontainer}
+
+                      - md3_card:
+                          id: fav_spotlights
+                          variant: outlined
+                          min_height: 125
+                          grid_cell_column_pos: 3
+                          grid_cell_column_span: 3
+                          grid_cell_row_pos: 5
+                          widgets:
+                            - obj:
+                                id: fav_spot_header
+                                width: 100%
+                                height: 48
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: space_between
+                                  flex_align_cross: center
+                                widgets:
+                                  - obj:
+                                      id: fav_spot_icon
+                                      width: 48
+                                      height: 48
+                                      radius: 24
+                                      border_width: 0
+                                      pad_all: 0
+                                      bg_color: ${ha_surfacecontainerhigh}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: ${mdi_track_light}
+                                            text_font: mdi_24
+                                            text_color: ${ha_onsurfacevariant}
+
+                                            y: 1
+                                  - obj:
+                                      id: fav_spot_badge
+                                      width: SIZE_CONTENT
+                                      height: SIZE_CONTENT
+                                      radius: 10
+                                      border_width: 0
+                                      pad_left: 6
+                                      pad_right: 6
+                                      pad_top: 2
+                                      pad_bottom: 2
+                                      bg_color: ${ha_surfacecontainerhigh}
+                                      bg_opa: 1
+                                      widgets:
+                                        - label:
+                                            text: "OFF"
+                                            text_font: google_sans_12_bold
+                                            text_color: ${ha_onsurfacevariant}
+                            - label:
+                                text: "Spotlights"
+                                text_font: google_sans_16_bold
+                                text_color: ${ha_onsurface}
+                            - label:
+                                text: "Living room"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+
+                      - label:
+                          id: quick_actions_label
+                          text: "Quick actions"
+                          text_font: google_sans_14_bold
+                          text_color: ${ha_onsurface}
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 6
+                          grid_cell_row_pos: 6
+
+                      - obj:
+                          id: quick_actions_row
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          grid_cell_column_pos: 0
+                          grid_cell_column_span: 6
+                          grid_cell_row_pos: 7
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: start
+                            flex_align_cross: center
+                            pad_column: 10
+                          widgets:
+                            - md3_button:
+                                id: btn_mode_sleep
+                                text: "Sleep"
+                                icon: "mdi:weather-night"
+                                variant: tonal
+                            - md3_button:
+                                id: btn_mode_home
+                                text: "Home"
+                                icon: "mdi:home-outline"
+                                variant: filled
+                            - md3_button:
+                                id: btn_mode_away
+                                text: "Away"
+                                icon: "mdi:home-export-outline"
+                                variant: outlined
+
+          - obj:
+              id: dashboard_page
+              hidden: true
+              width: 100%
+              height: SIZE_CONTENT
+              bg_opa: 0
+              border_width: 0
+              pad_all: 0
+              layout:
+                type: flex
+                flex_flow: column
+                flex_align_main: start
+                flex_align_cross: start
+                pad_row: 12
+              widgets:
+                - obj:
+                    id: light_grid
+                    width: 100%
+                    height: SIZE_CONTENT
+                    bg_opa: 0
+                    border_width: 0
+                    pad_all: 0
+                    layout:
+                      type: flex
+                      flex_flow: row_wrap
+                      flex_align_main: start
+                      flex_align_cross: start
+                      pad_column: 12
+                      pad_row: 12
+                    widgets:
+                      - obj:
+                          id: light_column_a
+                          width: 170
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: column
+                            flex_align_main: start
+                            flex_align_cross: start
+                            pad_row: 12
+                          widgets:
+                            - md3_entity_card:
+                                id: card_floor_lamp
+                                icon: "mdi:floor-lamp"
+                                icon_color: ${ha_light_on_container}
+                                icon_container: ${ha_light_container}
+                                title: "Floor lamp"
+                                supporting: "70 %"
+
+                                on_click:
+                                  - if:
+                                      condition:
+                                        lambda: "return !lv_obj_has_state(id(slider_floor_lamp), LV_STATE_DISABLED);"
+                                      then:
+                                        - lambda: id(lamp_floor_last) = lv_slider_get_value(id(slider_floor_lamp));
+                                        - lvgl.slider.update:
+                                            id: slider_floor_lamp
+                                            value: 0
+                                            animated: true
+                                        - delay: 250ms
+                                        - lvgl.obj.update:
+                                            id: slider_floor_lamp
+                                            state:
+                                              disabled: true
+                                        - lvgl.md3_entity_card.update:
+                                            id: card_floor_lamp
+                                            supporting: "Off"
+                                            icon_color: on_surface_variant
+                                            icon_container: surface_container_high
+                                      else:
+                                        - lvgl.obj.update:
+                                            id: slider_floor_lamp
+                                            state:
+                                              disabled: false
+                                        - lvgl.slider.update:
+                                            id: slider_floor_lamp
+                                            value: !lambda "return (int) id(lamp_floor_last);"
+                                            animated: true
+                                        - lvgl.md3_entity_card.update:
+                                            id: card_floor_lamp
+                                            icon_color: ${ha_light_on_container}
+                                            icon_container: ${ha_light_container}
+                                widgets:
+                                  - md3_slider:
+                                      id: slider_floor_lamp
+                                      shape: tile
+                                      size: l
+                                      width: 100%
+                                      value: 70
+                                      max_value: 100
+                                      active_color: ${ha_light_on}
+                                      track_opacity: 0.3
+                                      notch_color: surface_container_low
+
+                                      anim_duration: 300ms
+                                      on_value:
+                                        - lvgl.md3_entity_card.update:
+                                            id: card_floor_lamp
+                                            supporting: !lambda 'return str_sprintf("%.0f %%", (double) x);'
+                            - md3_entity_card:
+                                id: card_bar_lamp
+                                icon: "mdi:ceiling-light"
+                                icon_color: ${ha_light_on_container}
+                                icon_container: ${ha_light_container}
+                                title: "Bar lamp"
+                                supporting: "On · 100 %"
+
+                                on_click:
+                                  - lambda: |-
+                                      auto *sw = id(switch_bar_lamp);
+                                      if (lv_obj_has_state(sw, LV_STATE_CHECKED))
+                                        lv_obj_remove_state(sw, LV_STATE_CHECKED);
+                                      else
+                                        lv_obj_add_state(sw, LV_STATE_CHECKED);
+                                      lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+                                widgets:
+                                  - obj:
+                                      id: card_bar_lamp_switch_row
+                                      width: 100%
+                                      height: SIZE_CONTENT
+                                      bg_opa: 0
+                                      border_width: 0
+                                      pad_all: 0
+                                      layout:
+                                        type: flex
+                                        flex_flow: row
+                                        flex_align_main: end
+                                        flex_align_cross: center
+                                      widgets:
+                                        - md3_switch:
+                                            id: switch_bar_lamp
+                                            color: ${ha_light_on}
+                                            state:
+                                              checked: true
+                                            on_value:
+                                              - if:
+                                                  condition:
+                                                    lambda: "return lv_obj_has_state(id(switch_bar_lamp), LV_STATE_CHECKED);"
+                                                  then:
+                                                    - lvgl.md3_entity_card.update:
+                                                        id: card_bar_lamp
+                                                        supporting: "On · 100 %"
+                                                        icon_color: ${ha_light_on_container}
+                                                        icon_container: ${ha_light_container}
+                                                  else:
+                                                    - lvgl.md3_entity_card.update:
+                                                        id: card_bar_lamp
+                                                        supporting: "Off"
+                                                        icon_color: on_surface_variant
+                                                        icon_container: surface_container_high
+                      - obj:
+                          id: light_column_b
+                          width: 170
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: column
+                            flex_align_main: start
+                            flex_align_cross: start
+                            pad_row: 12
+                          widgets:
+                            - md3_entity_card:
+                                id: card_spotlights
+                                icon: "mdi:track-light"
+                                icon_color: ${ha_light_on_container}
+                                icon_container: ${ha_light_container}
+                                title: "Spotlights"
+                                supporting: "49 %"
+
+                                on_click:
+                                  - if:
+                                      condition:
+                                        lambda: "return !lv_obj_has_state(id(slider_spotlights), LV_STATE_DISABLED);"
+                                      then:
+                                        - lambda: id(lamp_spot_last) = lv_slider_get_value(id(slider_spotlights));
+                                        - lvgl.slider.update:
+                                            id: slider_spotlights
+                                            value: 0
+                                            animated: true
+                                        - delay: 250ms
+                                        - lvgl.obj.update:
+                                            id: slider_spotlights
+                                            state:
+                                              disabled: true
+                                        - lvgl.md3_entity_card.update:
+                                            id: card_spotlights
+                                            supporting: "Off"
+                                            icon_color: on_surface_variant
+                                            icon_container: surface_container_high
+                                      else:
+                                        - lvgl.obj.update:
+                                            id: slider_spotlights
+                                            state:
+                                              disabled: false
+                                        - lvgl.slider.update:
+                                            id: slider_spotlights
+                                            value: !lambda "return (int) id(lamp_spot_last);"
+                                            animated: true
+                                        - lvgl.md3_entity_card.update:
+                                            id: card_spotlights
+                                            icon_color: ${ha_light_on_container}
+                                            icon_container: ${ha_light_container}
+                                widgets:
+                                  - md3_slider:
+                                      id: slider_spotlights
+                                      shape: tile
+                                      size: l
+                                      width: 100%
+                                      value: 49
+                                      max_value: 100
+                                      active_color: ${ha_light_on}
+                                      track_opacity: 0.3
+                                      notch_color: surface_container_low
+
+                                      anim_duration: 300ms
+                                      on_value:
+                                        - lvgl.md3_entity_card.update:
+                                            id: card_spotlights
+                                            supporting: !lambda 'return str_sprintf("%.0f %%", (double) x);'
+                            - md3_entity_card:
+                                id: card_desk_lamp
+                                icon: "mdi:lamp"
+                                icon_color: on_surface_variant
+                                icon_container: surface_container_high
+                                title: "Desk lamp"
+                                supporting: "Off"
+
+                                on_click:
+                                  - lambda: |-
+                                      auto *sw = id(switch_desk_lamp);
+                                      if (lv_obj_has_state(sw, LV_STATE_CHECKED))
+                                        lv_obj_remove_state(sw, LV_STATE_CHECKED);
+                                      else
+                                        lv_obj_add_state(sw, LV_STATE_CHECKED);
+                                      lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+                                widgets:
+                                  - obj:
+                                      id: card_desk_lamp_switch_row
+                                      width: 100%
+                                      height: SIZE_CONTENT
+                                      bg_opa: 0
+                                      border_width: 0
+                                      pad_all: 0
+                                      layout:
+                                        type: flex
+                                        flex_flow: row
+                                        flex_align_main: end
+                                        flex_align_cross: center
+                                      widgets:
+                                        - md3_switch:
+                                            id: switch_desk_lamp
+                                            color: ${ha_light_on}
+                                            state:
+                                              checked: false
+                                            on_value:
+                                              - if:
+                                                  condition:
+                                                    lambda: "return lv_obj_has_state(id(switch_desk_lamp), LV_STATE_CHECKED);"
+                                                  then:
+                                                    - lvgl.md3_entity_card.update:
+                                                        id: card_desk_lamp
+                                                        supporting: "On · 100 %"
+                                                        icon_color: ${ha_light_on_container}
+                                                        icon_container: ${ha_light_container}
+                                                  else:
+                                                    - lvgl.md3_entity_card.update:
+                                                        id: card_desk_lamp
+                                                        supporting: "Off"
+                                                        icon_color: on_surface_variant
+                                                        icon_container: surface_container_high
+
+                - md3_entity_card:
+                    id: card_climate
+                    icon: "mdi:thermostat"
+                    icon_color: ${ha_temperature}
+                    icon_container: ${ha_temperature_container}
+                    title: "Living room thermostat"
+                    supporting: "Heating to 21.5 °C"
+                    value: "22.8 °C"
+                    widgets:
+                      - md3_slider:
+                          id: slider_target
+                          shape: pill
+                          size: m
+                          width: 100%
+                          value: 215
+                          min_value: 150
+                          max_value: 300
+                          active_color: ${ha_temperature}
+                          track_color: ${ha_temperature_container}
+                          track_opacity: 1
+                          notch_color: surface_container_low
+
+                - md3_entity_card:
+                    id: card_scenes
+                    icon: "mdi:palette"
+                    title: "Room scenes"
+                    supporting: "One tap for the whole room"
+                    widgets:
+                      - obj:
+                          id: scene_buttons
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: start
+                            flex_align_cross: center
+                            pad_column: 12
+                          widgets:
+                            - md3_button:
+                                id: btn_scene_relax
+                                text: "Relax"
+                                variant: filled
+                            - md3_button:
+                                id: btn_scene_movie
+                                text: "Movie"
+                                variant: tonal
+                            - md3_button:
+                                id: btn_scene_focus
+                                text: "Focus"
+                                variant: outlined
+
+          - obj:
+              id: music_page
+              hidden: true
+              width: 100%
+              height: 100%
+
+              scrollable: false
+              bg_opa: 0
+              border_width: 0
+              pad_all: 0
+              layout:
+                type: flex
+                flex_flow: column
+                flex_align_main: center
+                flex_align_cross: center
+                pad_row: 0
+
+                pad_column: 16
+
+              on_size_change:
+                - lambda: |-
+                    lv_display_t *disp = lv_obj_get_display(id(music_page));
+                    const bool wide =
+                        lv_display_get_horizontal_resolution(disp) >
+                        lv_display_get_vertical_resolution(disp);
+                    static int applied = -1;
+                    if (applied == (wide ? 1 : 0))
+                      return;
+                    applied = wide ? 1 : 0;
+                    id(layout_player)->execute(wide);
+              widgets:
+                - obj:
+                    id: player_art
+                    width: 236
+                    height: 236
+                    radius: 14
+                    clip_corner: true
+                    border_width: 0
+                    pad_all: 0
+                    bg_color: ${ha_surfacecontainerhighest}
+                    bg_opa: 1
+                    shadow_width: 18
+                    shadow_offset_y: 8
+                    shadow_color: ${ha_shadow}
+                    shadow_opa: 0.22
+                    widgets:
+                      - label:
+                          id: player_art_placeholder
+                          align: CENTER
+                          text: ${mdi_music_note}
+                          text_font: mdi_48
+                          text_color: ${ha_onsurfacevariant}
+
+                          opa: 0.35
+                          y: 5
+                      - image:
+                          id: player_art_image
+                          hidden: true
+                          src: no_artwork
+                          width: 236
+                          height: 236
+                      - image:
+                          id: player_art_fade
+                          hidden: true
+                          src: no_artwork
+                          width: 236
+                          height: 236
+
+                - obj:
+                    id: player_stack
+                    width: 100%
+                    height: SIZE_CONTENT
+                    bg_opa: 0
+                    border_width: 0
+                    pad_all: 0
+                    layout:
+                      type: flex
+                      flex_flow: column
+                      flex_align_main: start
+                      flex_align_cross: center
+                      pad_row: 0
+                    widgets:
+                    - obj:
+                        id: track_row
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: 0
+                        border_width: 0
+                        pad_all: 0
+                        pad_top: 18
+                        layout:
+                          type: flex
+                          flex_flow: row
+                          flex_align_main: space_between
+                          flex_align_cross: center
+                        widgets:
+                          - obj:
+                              id: track_text
+
+                              width: 268
+                              height: SIZE_CONTENT
+                              bg_opa: 0
+                              border_width: 0
+                              pad_all: 0
+                              layout:
+                                type: flex
+                                flex_flow: column
+                                flex_align_main: start
+                                flex_align_cross: start
+                                pad_row: 2
+                              widgets:
+                                - label:
+                                    id: player_track_title
+
+                                    text: "Nothing playing"
+                                    text_font: google_sans_22_bold
+                                    text_color: ${ha_onsurface}
+
+                                    height: 29
+                                    width: 100%
+                                    long_mode: DOT
+                                - label:
+                                    id: player_track_artist
+
+                                    hidden: true
+                                    text: "Mira Vale · Afterglow"
+                                    text_font: google_sans_16
+                                    text_color: ${ha_onsurfacevariant}
+
+                                    height: 21
+                                    width: 100%
+                                    long_mode: DOT
+                          - md3_icon_button:
+                              id: btn_track_menu
+                              icon: "mdi:dots-vertical"
+                              on_click:
+                                - lvgl.obj.update: {id: track_sheet, hidden: false}
+
+                    - obj:
+                        id: progress_block
+                        hidden: true
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: 0
+                        border_width: 0
+                        pad_all: 0
+                        pad_top: 8
+                        layout:
+                          type: flex
+                          flex_flow: column
+                          flex_align_main: start
+                          flex_align_cross: start
+                          pad_row: 2
+                        widgets:
+                          - md3_slider:
+                              id: player_progress
+                              size: xs
+                              handle: dot
+                              handle_size: 14
+                              width: 100%
+                              value: 0
+                              min_value: 0
+                              max_value: 1000
+                              active_color: primary
+                              track_color: surface_container_highest
+                              track_opacity: 1
+
+                              clickable: false
+                          - obj:
+                              id: progress_times
+                              width: 100%
+                              height: SIZE_CONTENT
+                              bg_opa: 0
+                              border_width: 0
+                              pad_all: 0
+                              layout:
+                                type: flex
+                                flex_flow: row
+                                flex_align_main: space_between
+                                flex_align_cross: center
+                              widgets:
+                                - label:
+                                    id: player_time_elapsed
+                                    text: "0:00"
+                                    text_font: google_sans_12
+                                    text_color: ${ha_onsurfacevariant}
+                                - label:
+                                    id: player_time_remaining
+                                    text: "-0:00"
+                                    text_font: google_sans_12
+                                    text_color: ${ha_onsurfacevariant}
+
+                    - obj:
+                        id: transport_row
+                        width: SIZE_CONTENT
+                        height: SIZE_CONTENT
+                        bg_opa: 0
+                        border_width: 0
+                        pad_all: 0
+                        pad_top: 12
+                        layout:
+                          type: flex
+                          flex_flow: row
+                          flex_align_main: center
+                          flex_align_cross: center
+                          pad_column: 18
+                        widgets:
+                          - md3_icon_button:
+                              id: btn_shuffle
+                              icon: "mdi:shuffle-disabled"
+                              on_click:
+                                - globals.set:
+                                    id: music_shuffle_request
+                                    value: "1"
+                          - md3_icon_button:
+                              id: btn_prev
+                              icon: "mdi:skip-previous"
+                              on_click:
+                                - globals.set:
+                                    id: music_command
+                                    value: "3"
+                          - md3_button:
+                              id: btn_play
+                              variant: fab
+
+                              icon: "mdi:play"
+
+                              drop_shadow_opa: 0.0
+                              on_click:
+                                - globals.set:
+                                    id: music_command
+                                    value: "1"
+                          - md3_icon_button:
+                              id: btn_next
+                              icon: "mdi:skip-next"
+                              on_click:
+                                - globals.set:
+                                    id: music_command
+                                    value: "2"
+                          - md3_icon_button:
+                              id: btn_repeat
+                              icon: "mdi:repeat-off"
+                              on_click:
+                                - globals.set:
+                                    id: music_repeat_request
+                                    value: "1"
+
+                    - obj:
+                        id: volume_row
+
+                        width: 100%
+                        height: SIZE_CONTENT
+                        bg_opa: 0
+                        border_width: 0
+                        pad_all: 0
+                        pad_top: 14
+                        layout:
+                          type: flex
+                          flex_flow: row
+                          flex_align_main: center
+                          flex_align_cross: center
+                          pad_column: 10
+                        widgets:
+                          - md3_icon_button:
+                              id: btn_mute
+                              icon: "mdi:volume-low"
+                              on_click:
+                                - globals.set:
+                                    id: music_mute_request
+                                    value: "1"
+                          - md3_slider:
+                              id: player_volume
+                              shape: pill
+                              size: m
+
+                              width: 0
+                              flex_grow: 1
+                              value: 50
+                              max_value: 100
+                              active_color: primary
+                              track_color: surface_container_high
+                              track_opacity: 1
+
+                              on_value:
+                                - lambda: id(music_volume_request) = x;
+                          - label:
+                              text: ${mdi_volume_high}
+                              text_font: mdi_24
+                              text_color: ${ha_onsurfacevariant}
+
+          - obj:
+              id: settings_page
+              hidden: true
+              width: 100%
+              height: SIZE_CONTENT
+
+              scrollable: false
+              bg_opa: 0
+              border_width: 0
+              pad_all: 0
+              layout:
+                type: flex
+                flex_flow: column
+                flex_align_main: start
+                flex_align_cross: start
+                pad_row: 16
+
+              on_size_change:
+                - lambda: |-
+                    lv_display_t *disp = lv_obj_get_display(id(settings_page));
+                    const bool wide =
+                        lv_display_get_horizontal_resolution(disp) >
+                        lv_display_get_vertical_resolution(disp);
+                    static int applied = -1;
+                    if (applied == (wide ? 1 : 0))
+                      return;
+                    applied = wide ? 1 : 0;
+                    id(layout_settings)->execute(wide);
+              widgets:
+                - label:
+                    id: settings_subtitle
+                    text: "M5Stack Tab5 · 720 × 1280 · Material 3"
+                    text_font: google_sans_14
+                    text_color: ${ha_onsurfacevariant}
+
+                - md3_card:
+                    id: card_screen
+                    variant: outlined
+                    title: "Quick controls"
+                    widgets:
+                      - obj:
+                          id: row_brightness
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row_wrap
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_row: 8
+                            pad_column: 8
+                          widgets:
+                            - obj:
+                                id: identity_brightness
+                                width: 50%
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_brightness_6}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_brightness
+                                      text: "Brightness"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - md3_slider:
+                                id: slider_brightness
+                                shape: pill
+                                size: m
+                                width: 100%
+                                min_value: 10
+                                max_value: 100
+                                value: 70
+                                active_color: primary
+                                track_color: secondary_container
+                                track_opacity: 1
+                                on_value:
+                                  - globals.set:
+                                      id: brightness_request
+                                      value: !lambda return x;
+                                  - lvgl.label.update:
+                                      id: slider_brightness_value
+                                      text:
+                                        format: "%.0f %%"
+                                        args: [x]
+                            - label:
+                                id: slider_brightness_value
+                                text: "70 %"
+                                width: SIZE_CONTENT
+                                text_align: right
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurfacevariant}
+
+                      - obj:
+                          id: divider_screen_brightness
+                          width: 100%
+                          height: 1
+                          bg_color: ${ha_outlinevariant}
+                          bg_opa: 1
+                          radius: 0
+                          border_width: 0
+                          pad_all: 0
+
+                      - obj:
+                          id: row_device_volume
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row_wrap
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_row: 8
+                            pad_column: 8
+                          widgets:
+                            - obj:
+                                id: identity_device_volume
+                                width: 50%
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_volume_high}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_device_volume
+                                      text: "Volume"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - md3_slider:
+                                id: slider_device_volume
+                                shape: pill
+                                size: m
+                                width: 100%
+                                min_value: 0
+                                max_value: 100
+                                value: 50
+                                active_color: primary
+                                track_color: secondary_container
+                                track_opacity: 1
+                                on_value:
+                                  - globals.set:
+                                      id: device_volume_request
+                                      value: !lambda return x;
+                                  - lvgl.label.update:
+                                      id: slider_device_volume_value
+                                      text:
+                                        format: "%.0f %%"
+                                        args: [x]
+                            - label:
+                                id: slider_device_volume_value
+                                text: "50 %"
+                                width: SIZE_CONTENT
+                                text_align: right
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurfacevariant}
+
+                      - obj:
+                          id: divider_screen_volume
+                          width: 100%
+                          height: 1
+                          bg_color: ${ha_outlinevariant}
+                          bg_opa: 1
+                          radius: 0
+                          border_width: 0
+                          pad_all: 0
+
+                      - obj:
+                          id: row_rotation
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_column: 16
+                          widgets:
+                            - obj:
+                                id: identity_rotation
+                                width: SIZE_CONTENT
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_screen_rotation}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_rotation
+                                      text: "Rotation"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - md3_select:
+                                id: select_rotation
+                                variant: outlined
+                                width: 240
+                                options: ["Auto", "0°", "90°", "180°", "270°"]
+                                selected_index: 0
+                                on_value:
+                                  - globals.set:
+                                      id: rotation_index_request
+                                      value: !lambda return static_cast<int>(x);
+
+                      - obj:
+                          id: divider_screen_rotation
+                          width: 100%
+                          height: 1
+                          bg_color: ${ha_outlinevariant}
+                          bg_opa: 1
+                          radius: 0
+                          border_width: 0
+                          pad_all: 0
+
+                      - obj:
+                          id: row_theme
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_column: 16
+                          widgets:
+                            - obj:
+                                id: identity_theme
+                                width: SIZE_CONTENT
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_brightness_4}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_theme
+                                      text: "Theme"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - obj:
+                                id: theme_chips
+                                width: SIZE_CONTENT
+
+                                height: 40
+                                bg_color: ${ha_surfacecontainerhighest}
+                                bg_opa: 1
+                                radius: 20
+                                border_width: 0
+                                pad_all: 4
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: end
+                                  flex_align_cross: center
+                                  pad_column: 2
+                                widgets:
+                                  - obj:
+                                      id: seg_theme_dark
+                                      height: 32
+                                      radius: 16
+                                      border_width: 0
+                                      pad_all: 0
+                                      pad_left: 14
+                                      pad_right: 14
+                                      on_click:
+                                        - globals.set:
+                                            id: ui_theme_mode
+                                            value: "2"
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: "Dark"
+                                            text_font: google_sans_12_bold
+                                  - obj:
+                                      id: seg_theme_light
+                                      height: 32
+                                      radius: 16
+                                      border_width: 0
+                                      pad_all: 0
+                                      pad_left: 14
+                                      pad_right: 14
+                                      on_click:
+                                        - globals.set:
+                                            id: ui_theme_mode
+                                            value: "1"
+                                      widgets:
+                                        - label:
+                                            align: CENTER
+                                            text: "Light"
+                                            text_font: google_sans_12_bold
+
+                - md3_card:
+                    id: card_screensaver
+                    variant: outlined
+                    title: "Display sleep"
+                    supporting: "Touch or say the wake word to wake."
+                    widgets:
+                      - obj:
+                          id: row_saver_timeout
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_column: 16
+                          widgets:
+                            - obj:
+                                id: identity_saver_timeout
+                                width: SIZE_CONTENT
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_timer_outline}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_saver_timeout
+                                      text: "Dim after"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - md3_select:
+                                id: select_saver_timeout
+                                variant: outlined
+                                width: 240
+                                options: ["Never", "30 s", "1 min", "5 min", "10 min", "30 min"]
+                                selected_index: 3
+                                on_value:
+                                  - globals.set:
+                                      id: saver_timeout_index
+                                      value: !lambda return static_cast<int>(x);
+
+                      - obj:
+                          id: divider_saver_timeout
+                          width: 100%
+                          height: 1
+                          bg_color: ${ha_outlinevariant}
+                          bg_opa: 1
+                          radius: 0
+                          border_width: 0
+                          pad_all: 0
+
+                      - obj:
+                          id: row_saver_brightness
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row_wrap
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_row: 8
+                            pad_column: 8
+                          widgets:
+                            - obj:
+                                id: identity_saver_brightness
+                                width: 50%
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_weather_night}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_saver_brightness
+                                      text: "Dimmed brightness"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - md3_slider:
+                                id: slider_saver_brightness
+                                shape: pill
+                                size: m
+                                width: 100%
+                                min_value: 0
+                                max_value: 100
+                                value: 20
+                                active_color: primary
+                                track_color: secondary_container
+                                track_opacity: 1
+                                on_value:
+                                  - globals.set:
+                                      id: saver_brightness_request
+                                      value: !lambda return x;
+                                  - lvgl.label.update:
+                                      id: slider_saver_brightness_value
+                                      text:
+                                        format: "%.0f %%"
+                                        args: [x]
+                            - label:
+                                id: slider_saver_brightness_value
+                                text: "20 %"
+                                width: SIZE_CONTENT
+                                text_align: right
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurfacevariant}
+
+                      - obj:
+                          id: divider_saver_brightness
+                          width: 100%
+                          height: 1
+                          bg_color: ${ha_outlinevariant}
+                          bg_opa: 1
+                          radius: 0
+                          border_width: 0
+                          pad_all: 0
+
+                      - obj:
+                          id: row_screen_off
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 8
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                            pad_column: 16
+                          widgets:
+                            - obj:
+                                id: identity_screen_off
+                                width: SIZE_CONTENT
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: start
+                                  flex_align_cross: center
+                                  pad_column: 10
+                                widgets:
+                                  - label:
+                                      text: ${mdi_power}
+                                      text_font: mdi_24
+                                      text_color: ${ha_onsurfacevariant}
+                                  - label:
+                                      id: label_screen_off
+                                      text: "Screen off after"
+                                      text_font: google_sans_16
+                                      text_color: ${ha_onsurface}
+                            - md3_select:
+                                id: select_screen_off
+                                variant: outlined
+                                width: 240
+                                options: ["Never", "1 min", "5 min", "10 min", "30 min", "1 h"]
+                                selected_index: 0
+                                on_value:
+                                  - globals.set:
+                                      id: screen_off_timeout_index
+                                      value: !lambda return static_cast<int>(x);
+
+                - md3_card:
+                    id: card_sendspin
+                    variant: outlined
+                    title: "Sendspin"
+                    widgets:
+                      - obj:
+                          id: row_sendspin_enabled
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Enabled"
+                                text_font: google_sans_16
+                                text_color: ${ha_onsurface}
+                            - md3_switch:
+                                id: switch_sendspin
+                                state:
+                                  checked: true
+                                on_value:
+                                  - lambda: |-
+                                      id(sendspin_enabled_request) =
+                                          lv_obj_has_state(id(switch_sendspin), LV_STATE_CHECKED) ? 1 : 0;
+                      - obj:
+                          id: row_sendspin_unpaired
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 16
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Unpaired access"
+                                text_font: google_sans_16
+                                text_color: ${ha_onsurface}
+                            - md3_switch:
+                                id: switch_unpaired_access
+                                state:
+                                  checked: true
+                                on_value:
+                                  - lambda: |-
+                                      id(unpaired_access_request) =
+                                          lv_obj_has_state(id(switch_unpaired_access), LV_STATE_CHECKED) ? 1 : 0;
+                      - obj:
+                          id: row_sendspin_pairing
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          pad_top: 20
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Pairing code"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                            - obj:
+                                width: SIZE_CONTENT
+                                height: SIZE_CONTENT
+                                bg_opa: 0
+                                border_width: 0
+                                pad_all: 0
+                                layout:
+                                  type: flex
+                                  flex_flow: row
+                                  flex_align_main: end
+                                  flex_align_cross: center
+                                  pad_column: 8
+                                widgets:
+                                  - label:
+                                      id: pairing_state
+                                      text: "None"
+                                      text_font: google_sans_14
+                                      text_color: ${ha_onsurface}
+                                  - md3_button:
+                                      id: btn_pairing_show
+                                      text: "Show"
+                                      variant: text
+                                      on_click:
+                                        - lvgl.obj.update: {id: pairing_overlay, hidden: false}
+
+                - md3_card:
+                    id: card_about
+                    variant: outlined
+                    title: "About"
+                    widgets:
+                      - obj:
+                          id: about_row_network
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Network"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                            - label:
+                                id: net_network
+                                text: "—"
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurface}
+                      - obj:
+                          id: about_row_signal
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Signal"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                            - label:
+                                id: net_signal
+                                text: "—"
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurface}
+                      - obj:
+                          id: about_row_battery
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Battery"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                            - label:
+                                id: battery_state
+                                text: "—"
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurface}
+                      - obj:
+                          id: about_row_uptime
+                          width: 100%
+                          height: SIZE_CONTENT
+                          bg_opa: 0
+                          border_width: 0
+                          pad_all: 0
+                          layout:
+                            type: flex
+                            flex_flow: row
+                            flex_align_main: space_between
+                            flex_align_cross: center
+                          widgets:
+                            - label:
+                                text: "Uptime"
+                                text_font: google_sans_12
+                                text_color: ${ha_onsurfacevariant}
+                            - label:
+                                id: uptime_text
+                                text: "—"
+                                text_font: google_sans_14
+                                text_color: ${ha_onsurface}
+
+  top_layer:
+    widgets:
+      - obj:
+          id: saver_overlay
+          hidden: true
+          width: 100%
+          height: 100%
+          radius: 0
+          border_width: 0
+          pad_all: 0
+          bg_color: 0x000000
+          bg_opa: 1
+          clickable: true
+          on_press:
+            - globals.set:
+                id: saver_dismiss_request
+                value: "1"
+          widgets:
+            - image:
+                id: saver_image
+                hidden: true
+                src: no_artwork
+                width: 100%
+                height: 100%
+            - obj:
+                id: saver_scrim
+                width: 100%
+                height: 100%
+                radius: 0
+                border_width: 0
+                pad_all: 0
+                bg_color: 0x000000
+                bg_opa: 0.45
+            - obj:
+                id: saver_clock
+                width: SIZE_CONTENT
+                height: SIZE_CONTENT
+                align: CENTER
+                bg_opa: 0
+                border_width: 0
+                pad_all: 0
+                layout:
+                  type: flex
+                  flex_flow: column
+                  flex_align_main: center
+                  flex_align_cross: center
+                  pad_row: 10
+                widgets:
+                  - label:
+                      id: saver_time
+                      text: "--:--"
+                      text_font: google_sans_64_bold
+                      text_color: 0xFEFEFE
+                  - label:
+                      id: saver_date
+                      text: ""
+                      text_font: google_sans_28_bold
+                      text_color: 0xFEFEFE
+      - obj:
+          id: voice_overlay
+          hidden: true
+          width: 100%
+          height: 100%
+          radius: 0
+          border_width: 0
+          pad_all: 0
+          bg_color: 0x0B1014
+          bg_opa: 0.46
+          clickable: true
+          on_click:
+            - lvgl.obj.update: {id: voice_overlay, hidden: true}
+
+          on_size_change:
+            - lambda: |-
+                lv_obj_t *sheet = id(voice_sheet);
+                const int screen_h = lv_display_get_vertical_resolution(
+                    lv_obj_get_display(id(voice_overlay)));
+                const int chrome =
+                    lv_obj_get_style_pad_top(sheet, LV_PART_MAIN) +
+                    lv_obj_get_style_pad_bottom(sheet, LV_PART_MAIN) +
+                    lv_obj_get_height(id(voice_grabber)) +
+                    lv_obj_get_height(id(voice_header)) +
+                    lv_obj_get_height(id(voice_meter)) +
+                    lv_obj_get_height(id(voice_input_row));
+
+                const int gap = -lv_obj_get_style_y(sheet, LV_PART_MAIN);
+                const int max_thread = screen_h - 2 * gap - chrome;
+                if (max_thread > 0)
+                  lv_obj_set_style_max_height(id(voice_thread), max_thread, LV_PART_MAIN);
+          widgets:
+            - obj:
+                id: voice_sheet
+                width: 376
+                height: SIZE_CONTENT
+                align: BOTTOM_MID
+                y: -12
+                radius: 28
+                border_width: 0
+                pad_all: 20
+                bg_color: ${ha_surfacecontainerlow}
+                bg_opa: 1
+
+                clickable: true
+                shadow_width: 24
+                shadow_offset_y: 8
+                shadow_color: ${ha_shadow}
+                shadow_opa: 0.3
+                layout:
+                  type: flex
+                  flex_flow: column
+                  flex_align_main: start
+                  flex_align_cross: center
+                  pad_row: 0
+                widgets:
+                  - obj:
+                      id: voice_grabber
+                      width: 36
+                      height: 4
+                      radius: 2
+                      border_width: 0
+                      pad_all: 0
+                      bg_color: ${ha_outlinevariant}
+                      bg_opa: 1
+
+                  - obj:
+                      id: voice_header
+                      width: 100%
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      pad_top: 14
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: space_between
+                        flex_align_cross: center
+                      widgets:
+                        - obj:
+                            id: voice_identity
+                            width: SIZE_CONTENT
+                            height: SIZE_CONTENT
+                            bg_opa: 0
+                            border_width: 0
+                            pad_all: 0
+                            layout:
+                              type: flex
+                              flex_flow: row
+                              flex_align_main: start
+                              flex_align_cross: center
+                              pad_column: 12
+                            widgets:
+                              - obj:
+                                  id: voice_orb
+                                  width: 40
+                                  height: 40
+                                  radius: 20
+                                  border_width: 0
+                                  pad_all: 0
+                                  bg_color: ${ha_primarycontainer}
+                                  bg_opa: 1
+                                  widgets:
+                                    - label:
+                                        align: CENTER
+                                        text: ${mdi_waveform}
+                                        text_font: mdi_24
+                                        text_color: ${ha_onprimarycontainer}
+
+                                        y: 4
+                              - obj:
+                                  id: voice_identity_text
+                                  width: SIZE_CONTENT
+                                  height: SIZE_CONTENT
+                                  bg_opa: 0
+                                  border_width: 0
+                                  pad_all: 0
+                                  layout:
+                                    type: flex
+                                    flex_flow: column
+                                    flex_align_main: center
+                                    flex_align_cross: start
+                                    pad_row: 2
+                                  widgets:
+                                    - label:
+                                        text: "Assistant"
+                                        text_font: google_sans_16_bold
+                                        text_color: ${ha_onsurface}
+                                    - label:
+                                        id: voice_state
+                                        text: "Ready"
+                                        text_font: google_sans_12
+                                        text_color: ${ha_primary}
+                        - md3_icon_button:
+                            id: btn_voice_close
+                            icon: "mdi:close"
+                            on_click:
+                              - lvgl.obj.update: {id: voice_overlay, hidden: true}
+
+                  - obj:
+                      id: voice_thread
+                      width: 100%
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      pad_top: 16
+
+                      scrollable: true
+                      scroll_dir: ver
+                      scrollbar_mode: auto
+                      layout:
+                        type: flex
+                        flex_flow: column
+                        flex_align_main: start
+                        flex_align_cross: start
+                        pad_row: 8
+                      widgets:
+                        - label:
+                            id: voice_hint
+                            text: "Tap the mic and ask"
+                            text_font: google_sans_14
+                            text_color: ${ha_onsurfacevariant}
+                            pad_all: 0
+                        - obj:
+                            id: voice_turn_1
+                            hidden: true
+                            width: 100%
+                            height: SIZE_CONTENT
+                            bg_opa: 0
+                            border_width: 0
+                            pad_all: 0
+                            layout:
+                              type: flex
+                              flex_flow: row
+                              flex_align_main: end
+                              flex_align_cross: start
+                            widgets:
+                              - label:
+                                  id: voice_bubble_1
+                                  text: "Turn off the living room lights."
+                                  text_font: google_sans_14
+                                  text_color: ${ha_onprimarycontainer}
+                                  width: SIZE_CONTENT
+                                  max_width: 236
+                                  long_mode: WRAP
+                                  radius: 20
+                                  border_width: 0
+                                  pad_all: 14
+                                  bg_color: ${ha_primarycontainer}
+                                  bg_opa: 1
+                        - obj:
+                            id: voice_turn_2
+                            hidden: true
+                            width: 100%
+                            height: SIZE_CONTENT
+                            bg_opa: 0
+                            border_width: 0
+                            pad_all: 0
+                            layout:
+                              type: flex
+                              flex_flow: row
+                              flex_align_main: start
+                              flex_align_cross: start
+                            widgets:
+                              - label:
+                                  id: voice_bubble_2
+                                  text: "Done — the Living Light and the floor lamp are off."
+                                  text_font: google_sans_14
+                                  text_color: ${ha_onsurface}
+                                  width: SIZE_CONTENT
+                                  max_width: 236
+                                  long_mode: WRAP
+                                  radius: 20
+                                  border_width: 1
+                                  border_color: ${ha_outlinevariant}
+                                  pad_all: 14
+                                  bg_color: ${ha_surface}
+                                  bg_opa: 1
+                        - obj:
+                            id: voice_turn_3
+                            hidden: true
+                            width: 100%
+                            height: SIZE_CONTENT
+                            bg_opa: 0
+                            border_width: 0
+                            pad_all: 0
+                            layout:
+                              type: flex
+                              flex_flow: row
+                              flex_align_main: end
+                              flex_align_cross: start
+                            widgets:
+                              - label:
+                                  id: voice_bubble_3
+                                  text: "Set the thermostat to 22."
+                                  text_font: google_sans_14
+                                  text_color: ${ha_onprimarycontainer}
+                                  width: SIZE_CONTENT
+                                  max_width: 236
+                                  long_mode: WRAP
+                                  radius: 20
+                                  border_width: 0
+                                  pad_all: 14
+                                  bg_color: ${ha_primarycontainer}
+                                  bg_opa: 1
+                        - obj:
+                            id: voice_turn_4
+                            hidden: true
+                            width: 100%
+                            height: SIZE_CONTENT
+                            bg_opa: 0
+                            border_width: 0
+                            pad_all: 0
+                            layout:
+                              type: flex
+                              flex_flow: row
+                              flex_align_main: start
+                              flex_align_cross: start
+                            widgets:
+                              - label:
+                                  id: voice_bubble_4
+                                  text: "Living room is at 22 °C. Want music for the evening?"
+                                  text_font: google_sans_14
+                                  text_color: ${ha_onsurface}
+                                  width: SIZE_CONTENT
+                                  max_width: 236
+                                  long_mode: WRAP
+                                  radius: 20
+                                  border_width: 1
+                                  border_color: ${ha_outlinevariant}
+                                  pad_all: 14
+                                  bg_color: ${ha_surface}
+                                  bg_opa: 1
+
+                  - obj:
+                      id: voice_meter
+                      width: SIZE_CONTENT
+                      height: 44
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      pad_top: 16
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: center
+                        flex_align_cross: center
+                        pad_column: 4
+                      widgets:
+                        - obj:
+                            id: voice_bar_1
+                            width: 5
+                            height: 12
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+                        - obj:
+                            id: voice_bar_2
+                            width: 5
+                            height: 22
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+                        - obj:
+                            id: voice_bar_3
+                            width: 5
+                            height: 32
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+                        - obj:
+                            id: voice_bar_4
+                            width: 5
+                            height: 44
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+                        - obj:
+                            id: voice_bar_5
+                            width: 5
+                            height: 32
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+                        - obj:
+                            id: voice_bar_6
+                            width: 5
+                            height: 22
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+                        - obj:
+                            id: voice_bar_7
+                            width: 5
+                            height: 12
+                            radius: 3
+                            border_width: 0
+                            pad_all: 0
+                            bg_color: ${ha_primary}
+                            bg_opa: 1
+
+                  - obj:
+                      id: voice_input_row
+                      width: 100%
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      pad_top: 16
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: center
+                        flex_align_cross: center
+                      widgets:
+                        - md3_button:
+                            id: btn_voice_mic
+                            variant: fab_extended
+                            icon: "mdi:microphone"
+                            text: "Start listening"
+                            width: 100%
+
+                            drop_shadow_opa: 0.0
+
+                            on_click:
+                              - globals.set:
+                                  id: voice_request
+                                  value: "1"
+
+      - md3_snackbar:
+          id: saver_error_toast
+          message: "Background image failed to decode"
+          close: true
+          visible: false
+
+      - obj:
+          id: track_sheet
+          hidden: true
+          width: 100%
+          height: 100%
+          radius: 0
+          border_width: 0
+          pad_all: 0
+          bg_color: 0x0B1014
+          bg_opa: 0.46
+          clickable: true
+          on_click:
+            - lvgl.obj.update: {id: track_sheet, hidden: true}
+          widgets:
+            - obj:
+                id: track_sheet_card
+                width: 340
+                height: SIZE_CONTENT
+                align: CENTER
+                radius: 28
+                border_width: 0
+                pad_all: 24
+                bg_color: ${ha_surfacecontainerhigh}
+                bg_opa: 1
+
+                clickable: true
+                shadow_width: 24
+                shadow_offset_y: 8
+                shadow_color: ${ha_shadow}
+                shadow_opa: 0.3
+                layout:
+                  type: flex
+                  flex_flow: column
+                  flex_align_main: start
+                  flex_align_cross: start
+                  pad_row: 14
+                widgets:
+                  - label:
+                      id: track_sheet_title
+                      text: "Track details"
+                      text_font: google_sans_22_bold
+                      text_color: ${ha_onsurface}
+
+                      height: 29
+                      width: 100%
+                      long_mode: DOT
+                  - obj:
+                      id: track_sheet_rows
+                      width: 100%
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      layout:
+                        type: flex
+                        flex_flow: column
+                        flex_align_main: start
+                        flex_align_cross: start
+                        pad_row: 6
+                      widgets:
+                        - label:
+                            id: track_sheet_artist
+                            text: "—"
+                            text_font: google_sans_16
+                            text_color: ${ha_onsurface}
+
+                            height: 21
+                            width: 100%
+                            long_mode: DOT
+                        - label:
+                            id: track_sheet_album
+                            text: "—"
+                            text_font: google_sans_14
+                            text_color: ${ha_onsurfacevariant}
+
+                            height: 19
+                            width: 100%
+                            long_mode: DOT
+
+                        - label:
+                            id: track_sheet_meta
+                            text: "—"
+                            text_font: google_sans_12
+                            text_color: ${ha_onsurfacevariant}
+                  - obj:
+                      id: track_sheet_actions
+                      width: 100%
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: end
+                        flex_align_cross: center
+                      widgets:
+                        - md3_button:
+                            id: btn_track_sheet_close
+                            text: "Close"
+                            variant: text
+                            on_click:
+                              - lvgl.obj.update: {id: track_sheet, hidden: true}
+
+      - obj:
+          id: pairing_overlay
+          hidden: true
+          width: 100%
+          height: 100%
+          radius: 0
+          border_width: 0
+          pad_all: 0
+          bg_color: 0x0B1014
+          bg_opa: 0.46
+          clickable: true
+          widgets:
+            - obj:
+                id: pairing_card
+                width: 340
+                height: SIZE_CONTENT
+                align: CENTER
+                radius: 28
+                border_width: 0
+                pad_all: 24
+                bg_color: ${ha_surfacecontainerhigh}
+                bg_opa: 1
+                clickable: true
+                shadow_width: 24
+                shadow_offset_y: 8
+                shadow_color: ${ha_shadow}
+                shadow_opa: 0.3
+                layout:
+                  type: flex
+                  flex_flow: column
+                  flex_align_main: start
+                  flex_align_cross: center
+                  pad_row: 14
+                widgets:
+                  - label:
+                      id: pairing_headline
+                      text: "Pair this panel?"
+                      text_font: google_sans_22_bold
+                      text_color: ${ha_onsurface}
+                      width: 100%
+                  - label:
+                      id: pairing_hint
+                      text: "Enter this code in Music Assistant"
+                      text_font: google_sans_14
+                      text_color: ${ha_onsurfacevariant}
+                      width: 100%
+                  - obj:
+                      id: pairing_code_pill
+                      width: 100%
+                      height: SIZE_CONTENT
+                      radius: 16
+                      border_width: 0
+                      pad_all: 16
+                      bg_color: ${ha_surfacecontainerhighest}
+                      bg_opa: 1
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: center
+                        flex_align_cross: center
+                      widgets:
+                        - label:
+                            id: pairing_code
+                            text: "0000 0000"
+                            text_font: google_sans_32
+                            text_color: ${ha_onsurface}
+                            text_letter_space: 3
+                  - obj:
+                      id: pairing_actions
+                      width: 100%
+                      height: SIZE_CONTENT
+                      bg_opa: 0
+                      border_width: 0
+                      pad_all: 0
+                      pad_top: 6
+                      layout:
+                        type: flex
+                        flex_flow: row
+                        flex_align_main: end
+                        flex_align_cross: center
+                        pad_column: 8
+                      widgets:
+                        - md3_button:
+                            id: btn_pairing_cancel
+                            text: "Cancel"
+                            variant: text
+                            on_click:
+                              - globals.set:
+                                  id: pairing_cancel_request
+                                  value: "1"
+                        - md3_button:
+                            id: btn_pairing_confirm
+                            text: "Pair"
+                            variant: filled
+                            on_click:
+                              - globals.set:
+                                  id: pairing_confirm_request
+                                  value: "1"

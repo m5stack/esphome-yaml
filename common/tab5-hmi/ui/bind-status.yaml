@@ -1,0 +1,56 @@
+# Status-strip bindings for battery and uptime.
+
+esphome:
+  includes:
+    - ui_helpers.h
+
+interval:
+  - interval: 2s
+    then:
+      - lambda: |-
+          const float level = id(battery_level).state;
+          const bool present = !isnan(level);
+
+          const bool charging_now = id(charging).state;
+
+          const bool hidden = lv_obj_has_flag(id(status_battery_icon), LV_OBJ_FLAG_HIDDEN);
+          if (hidden == present) {
+            lv_obj_set_hidden(id(status_battery_icon), !present);
+            lv_obj_set_hidden(id(status_battery_text), !present);
+          }
+
+          if (!present) {
+            if (strcmp(lv_label_get_text(id(battery_state)), "—") != 0)
+              lv_label_set_text(id(battery_state), "—");
+            return;
+          }
+
+          const char *glyph = tab5_ui::battery_glyph(level, charging_now, present);
+          if (strcmp(lv_label_get_text(id(status_battery_icon)), glyph) != 0)
+            lv_label_set_text(id(status_battery_icon), glyph);
+
+          char number[16];
+          snprintf(number, sizeof(number), "%.0f %%", level);
+          if (strcmp(lv_label_get_text(id(status_battery_text)), number) != 0)
+            lv_label_set_text(id(status_battery_text), number);
+
+          char state[40];
+          snprintf(state, sizeof(state), "%.0f %% · %s", level, charging_now ? "charging" : "on battery");
+          if (strcmp(lv_label_get_text(id(battery_state)), state) != 0)
+            lv_label_set_text(id(battery_state), state);
+
+text_sensor:
+  - platform: uptime
+    id: uptime_raw
+    internal: true
+    update_interval: 5min
+    format:
+      days: "d"
+      hours: "h"
+      minutes: "m"
+      seconds: ""
+      separator: " "
+    on_value:
+      - lvgl.label.update:
+          id: uptime_text
+          text: !lambda "return x;"

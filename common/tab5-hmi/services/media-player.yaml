@@ -1,0 +1,122 @@
+# Mixer, Sendspin, and local media-player services for Tab5 HMI.
+
+substitutions:
+  wake_sound_url: "https://github.com/esphome/home-assistant-voice-pe/raw/dev/sounds/wake_word_triggered.flac"
+  startup_sound_url: "https://github.com/m5stack/esphome-yaml/raw/main/sound/tab5-startup-sfx.flac"
+
+speaker:
+  - platform: mixer
+    id: audio_mixer
+    output_speaker: tab5_speaker
+    bits_per_sample: 16
+
+    num_channels: 2
+    task_stack_in_psram: true
+    source_speakers:
+      - id: announcement_mixing_input
+        timeout: never
+      - id: media_mixing_input
+        timeout: never
+
+  - platform: resampler
+    id: announcement_resampling_speaker
+    output_speaker: announcement_mixing_input
+    bits_per_sample: 16
+    sample_rate: 48000
+
+  - platform: resampler
+    id: media_resampling_speaker
+    output_speaker: media_mixing_input
+    bits_per_sample: 16
+    sample_rate: 48000
+
+audio_file:
+  - id: wake_word_triggered
+    file: ${wake_sound_url}
+  - id: startup_sfx
+    file: ${startup_sound_url}
+
+media_source:
+  - platform: audio_file
+    id: audio_file_announcement_source
+  - platform: audio_http
+    id: http_announcement_source
+    buffer_size: 250000
+  - platform: audio_http
+    id: http_media_source
+    buffer_size: 500000
+  - platform: sendspin
+    id: sendspin_media_source
+    codecs: [FLAC, PCM]
+
+media_player:
+  - platform: sendspin
+    id: sendspin_group_media_player
+    volume_increment: 0.05
+
+  - platform: speaker_source
+    id: tab5_media_player
+    name: "Tab5 Media player"
+    announcement_pipeline:
+      speaker: announcement_resampling_speaker
+      format: FLAC
+      sample_rate: 48000
+      num_channels: 2
+      sources:
+        - audio_file_announcement_source
+        - http_announcement_source
+
+    media_pipeline:
+      format: FLAC
+      sample_rate: 48000
+      num_channels: 2
+      speaker: media_resampling_speaker
+      sources:
+        - http_media_source
+        - sendspin_media_source
+
+    volume_increment: 0.05
+    volume_min: 0.0
+    volume_max: 0.95
+    announcement_volume: 1.0
+    volume_initial: 0.50
+
+    on_announcement:
+      - mixer_speaker.apply_ducking:
+          id: media_mixing_input
+          decibel_reduction: 20
+          duration: 0.0s
+
+    on_state:
+      if:
+        condition:
+          and:
+            - not:
+                media_player.is_announcing: tab5_media_player
+
+            - not:
+                voice_assistant.is_running:
+        then:
+          - mixer_speaker.apply_ducking:
+              id: media_mixing_input
+              decibel_reduction: 0
+              duration: 1.0s
+
+sendspin:
+  id: sendspin_hub
+  task_stack_in_psram: true
+
+esphome:
+  on_boot:
+    # After setup, so the media pipeline and the amplifier enable on the IO
+    # expander are ready; skipped with headphones in, like the vendor demo.
+    - priority: -100
+      then:
+        - if:
+            condition:
+              lambda: return !id(headphones).state;
+            then:
+              - media_player.play_media:
+                  id: tab5_media_player
+                  media_url: "audio-file://startup_sfx"
+                  announcement: true

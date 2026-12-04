@@ -1,0 +1,34 @@
+# Tab5 V1 ILI9881C panel and GT911 touch controller.
+
+display:
+  - platform: mipi_dsi
+    id: main_display
+    dimensions:
+      height: 1280
+      width: 720
+    model: M5Stack-Tab5
+    reset_pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 4
+
+touchscreen:
+  - platform: gt911
+    id: touch
+    interrupt_pin: GPIO23
+    update_interval: never
+    reset_pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 5
+
+    on_touch:
+      - logger.log:
+          level: VERBOSE
+          tag: touch
+          format: "point x=%u y=%u raw=%d,%d"
+          args: [touch.x, touch.y, touch.x_raw, touch.y_raw]
+
+    calibration:
+      x_min: 0
+      x_max: 720
+      y_min: 0
+      y_max: 1280

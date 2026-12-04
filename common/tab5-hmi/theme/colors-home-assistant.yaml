@@ -1,0 +1,66 @@
+# Home Assistant Material 3 color roles for Tab5 HMI.
+
+substitutions:
+  ha_primary: "0x146683"
+  ha_onprimary: "0xFFFFFF"
+  ha_primarycontainer: "0xBFE9FF"
+  ha_onprimarycontainer: "0x004D65"
+  ha_secondarycontainer: "0xD0E6F3"
+  ha_onsecondarycontainer: "0x364954"
+
+  ha_surface: "0xF6FAFE"
+  ha_surfacecontainerlowest: "0xFFFFFF"
+  ha_surfacecontainerlow: "0xF0F4F8"
+  ha_surfacecontainer: "0xEAEEF2"
+  ha_surfacecontainerhigh: "0xE4E9EC"
+  ha_surfacecontainerhighest: "0xDFE3E7"
+
+  ha_onsurface: "0x171C1F"
+  ha_onsurfacevariant: "0x40484C"
+  ha_outline: "0x70787D"
+  ha_outlinevariant: "0xC0C8CD"
+  ha_shadow: "0x000000"
+
+  ha_inversesurface: "0x2C3134"
+  ha_inverseonsurface: "0xEDF1F5"
+  ha_inverseprimary: "0x8CCFF0"
+  ha_error: "0xBA1A1A"
+  ha_onerror: "0xFFFFFF"
+
+  ha_dark_primary: "0x6DD2FF"
+  ha_dark_onprimary: "0x003547"
+  ha_dark_primarycontainer: "0x004A62"
+  ha_dark_onprimarycontainer: "0xC2ECFF"
+  ha_dark_secondarycontainer: "0x334652"
+  ha_dark_onsecondarycontainer: "0xD4E9F6"
+
+  ha_dark_surface: "0x111415"
+  ha_dark_surfacecontainerlowest: "0x0C0F10"
+  ha_dark_surfacecontainerlow: "0x191C1E"
+  ha_dark_surfacecontainer: "0x1D2022"
+  ha_dark_surfacecontainerhigh: "0x282A2C"
+  ha_dark_surfacecontainerhighest: "0x323537"
+
+  ha_dark_onsurface: "0xE1E2E5"
+  ha_dark_onsurfacevariant: "0xC5C7C9"
+  ha_dark_outline: "0x8F9193"
+  ha_dark_outlinevariant: "0x444749"
+  ha_dark_shadow: "0x000000"
+
+  ha_dark_inversesurface: "0xE1E2E5"
+  ha_dark_inverseonsurface: "0x2E3133"
+  ha_dark_inverseprimary: "0x006685"
+  ha_dark_error: "0xFFB4AB"
+  ha_dark_onerror: "0x690005"
+
+  ha_light_on: "0xFFC107"
+  ha_light_container: "0xFFEEDD"
+  ha_light_on_container: "0xE8892C"
+  ha_light_track: "0xFFF3D7"
+
+  ha_temperature: "0xDC3146"
+  ha_temperature_container: "0xFFDAD6"
+  ha_humidity: "0x2196F3"
+
+  ha_success: "0x2E7D32"
+  ha_success_container: "0xC8E6C9"

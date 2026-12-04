@@ -1,0 +1,91 @@
+# Google Sans font faces for Tab5 HMI.
+
+substitutions:
+  google_sans_regular_file: "gfonts://Google Sans@400"
+  google_sans_bold_file: "gfonts://Google Sans@700"
+
+font:
+  - file: ${google_sans_regular_file}
+    id: google_sans_12
+    size: 12
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_12_extra
+    size: 12
+    bpp: 4
+    glyphs: ["1234567890.µg/m³nNaA "]
+  - file: ${google_sans_regular_file}
+    id: google_sans_14
+    size: 14
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_16
+    size: 16
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_22
+    size: 22
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_24
+    size: 24
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_28
+    size: 28
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_32
+    size: 32
+    bpp: 4
+  - file: ${google_sans_regular_file}
+    id: google_sans_64
+    size: 64
+    bpp: 4
+
+  - file: ${google_sans_bold_file}
+    id: google_sans_12_bold
+    size: 12
+    bpp: 4
+  - file: ${google_sans_bold_file}
+    id: google_sans_14_bold
+    size: 14
+    bpp: 4
+  - file: ${google_sans_bold_file}
+    id: google_sans_16_bold
+    size: 16
+    bpp: 4
+  - file: ${google_sans_bold_file}
+    id: google_sans_22_bold
+    size: 22
+    bpp: 4
+  - file: ${google_sans_bold_file}
+    id: google_sans_24_bold
+    size: 24
+    bpp: 4
+  - file: ${google_sans_bold_file}
+    id: google_sans_28_bold
+    size: 28
+    bpp: 4
+
+  - file: ${google_sans_bold_file}
+    id: google_sans_64_bold
+    size: 64
+    bpp: 4
+
+lvgl:
+  style_definitions:
+    - id: ui_label_12
+      text_font: google_sans_12
+    - id: ui_label_12_extra
+      text_font: google_sans_12_extra
+    - id: ui_label_12_bold
+      text_font: google_sans_12_bold
+    - id: ui_label_16
+      text_font: google_sans_16
+    - id: ui_label_24
+      text_font: google_sans_24
+    - id: ui_label_32
+      text_font: google_sans_32
+    - id: ui_label_64
+      text_font: google_sans_64

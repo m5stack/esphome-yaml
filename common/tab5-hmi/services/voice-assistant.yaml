@@ -1,0 +1,203 @@
+# Wake-word and Assist voice-assistant services for Tab5 HMI.
+
+substitutions:
+  stop_word_model_url: "https://github.com/kahrendt/microWakeWord/releases/download/stop/stop.json"
+
+script:
+  - id: play_sound
+    parameters:
+      priority: bool
+      sound_file: string
+    then:
+      - if:
+          condition:
+            lambda: return priority;
+          then:
+            - media_player.stop:
+                id: tab5_media_player
+                announcement: true
+      - lambda: |-
+          if ((id(tab5_media_player).state != media_player::MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING) || priority) {
+            id(tab5_media_player)
+                ->make_call()
+                .set_media_url("audio-file://" + sound_file)
+                .set_announcement(true)
+                .perform();
+          }
+
+globals:
+  - id: voice_phase
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: va_error
+    type: std::string
+    restore_value: false
+    initial_value: '""'
+
+text_sensor:
+  - platform: template
+    id: text_request
+    internal: true
+  - platform: template
+    id: text_response
+    internal: true
+
+sensor:
+  - platform: sound_level
+    id: mic_level
+    microphone: tab5_mic
+    passive: true
+    measurement_duration: 60ms
+
+    rms:
+      id: mic_level_rms
+      internal: true
+    peak:
+      id: mic_level_peak
+      internal: true
+
+micro_wake_word:
+  id: mww
+  microphone: tab5_mic
+
+  vad:
+  models:
+    - model: okay_nabu
+      id: okay_nabu
+    - model: hey_jarvis
+      id: hey_jarvis
+    - model: hey_mycroft
+      id: hey_mycroft
+    - model: ${stop_word_model_url}
+      id: stop
+      internal: true
+  stop_after_detection: false
+  on_wake_word_detected:
+    - script.execute: screen_wake
+
+    - script.execute:
+        id: play_sound
+        priority: true
+        sound_file: "wake_word_triggered"
+
+    - delay: 300ms
+    - voice_assistant.start:
+voice_assistant:
+  id: va
+  microphone: tab5_mic
+  media_player: tab5_media_player
+  micro_wake_word: mww
+
+  use_wake_word: false
+
+  noise_suppression_level: 0
+  auto_gain: 0 dbfs
+  volume_multiplier: 1
+
+  on_client_connected:
+    - micro_wake_word.start:
+  on_client_disconnected:
+    - voice_assistant.stop:
+    - micro_wake_word.stop:
+  on_start:
+    - script.execute: screen_wake
+    - mixer_speaker.apply_ducking:
+        id: media_mixing_input
+        decibel_reduction: 20
+        duration: 0.0s
+  on_listening:
+    - globals.set:
+        id: voice_phase
+        value: "1"
+    - text_sensor.template.publish:
+        id: text_request
+        state: "..."
+    - text_sensor.template.publish:
+        id: text_response
+        state: ""
+  on_stt_end:
+    - globals.set:
+        id: voice_phase
+        value: "2"
+    - text_sensor.template.publish:
+        id: text_request
+        state: !lambda return x;
+  on_tts_start:
+    - globals.set:
+        id: voice_phase
+        value: "3"
+    - text_sensor.template.publish:
+        id: text_response
+        state: !lambda return x;
+
+  on_error:
+    - logger.log:
+        level: WARN
+        tag: voice
+        format: "assist error: %s (%s)"
+        args: [code.c_str(), message.c_str()]
+    - globals.set:
+        id: voice_phase
+        value: "4"
+    - globals.set:
+        id: va_error
+        value: !lambda "return message.empty() ? code : message;"
+  on_end:
+    - wait_until:
+        not: voice_assistant.is_running
+    - mixer_speaker.apply_ducking:
+        id: media_mixing_input
+        decibel_reduction: 0
+        duration: 1.0s
+    - globals.set:
+        id: voice_phase
+        value: "0"
+    - text_sensor.template.publish:
+        id: text_request
+        state: ""
+    - text_sensor.template.publish:
+        id: text_response
+        state: ""
+
+select:
+  - platform: template
+    id: wake_word_sensitivity
+    name: "Wake word sensitivity"
+    icon: "mdi:tune-variant"
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_option: "Slightly sensitive"
+    options:
+      - "Slightly sensitive"
+      - "Moderately sensitive"
+      - "Very sensitive"
+    on_value:
+      - lambda: |-
+          if (x == "Slightly sensitive") {
+            id(okay_nabu).set_probability_cutoff(217);
+            id(hey_jarvis).set_probability_cutoff(247);
+            id(hey_mycroft).set_probability_cutoff(253);
+          } else if (x == "Moderately sensitive") {
+            id(okay_nabu).set_probability_cutoff(176);
+            id(hey_jarvis).set_probability_cutoff(235);
+            id(hey_mycroft).set_probability_cutoff(242);
+          } else {
+            id(okay_nabu).set_probability_cutoff(143);
+            id(hey_jarvis).set_probability_cutoff(212);
+            id(hey_mycroft).set_probability_cutoff(237);
+          }
+
+button:
+  - platform: template
+    id: btn_assist
+    name: "Assist"
+    icon: "mdi:microphone"
+    on_press:
+      - script.execute:
+          id: play_sound
+          priority: true
+          sound_file: "wake_word_triggered"
+      - delay: 300ms
+      - voice_assistant.start:

@@ -1,0 +1,151 @@
+# Board-to-LVGL bindings for network, climate, clock, and status.
+
+substitutions:
+  room_temperature_entity: sensor.living_room_temperature
+  room_humidity_entity: sensor.living_room_humidity
+
+esphome:
+  includes:
+    - ui_helpers.h
+
+text_sensor:
+  - platform: wifi_info
+    ssid:
+      id: wifi_ssid
+      name: "Wi-Fi SSID"
+      on_value:
+        - lvgl.label.update:
+            id: net_network
+            text: !lambda |-
+              return tab5_ui::network_label(x, id(wifi_ip).state);
+    ip_address:
+      id: wifi_ip
+      name: "Wi-Fi IP address"
+      on_value:
+        - lvgl.label.update:
+            id: net_network
+            text: !lambda |-
+              return tab5_ui::network_label(id(wifi_ssid).state, x);
+
+        - lambda: |-
+            const auto &ip = id(wifi_ip).state;
+            const bool online = !ip.empty() && ip != "0.0.0.0";
+            lv_label_set_text(id(status_wifi),
+                              tab5_ui::wifi_glyph(id(wifi_signal_dbm).state, online));
+
+sensor:
+  - platform: wifi_signal
+    id: wifi_signal_dbm
+    name: "Wi-Fi signal"
+    update_interval: 30s
+    on_value:
+      - lvgl.label.update:
+          id: net_signal
+          text:
+            format: "%.0f dBm"
+            args: [x]
+      - lambda: |-
+          const auto &ip = id(wifi_ip).state;
+          const bool online = !ip.empty() && ip != "0.0.0.0";
+          lv_label_set_text(id(status_wifi), tab5_ui::wifi_glyph(x, online));
+
+  - platform: homeassistant
+    id: room_temperature
+    entity_id: ${room_temperature_entity}
+    on_value:
+      - lvgl.label.update:
+          id: stat_temperature_text
+          text:
+            format: "%.1f °C"
+            args: [x]
+
+  - platform: homeassistant
+    id: room_humidity
+    entity_id: ${room_humidity_entity}
+    on_value:
+      - lvgl.label.update:
+          id: stat_humidity_text
+          text:
+            format: "%.0f %%"
+            args: [x]
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+
+          auto now = id(ha_time).now();
+          if (!now.is_valid())
+            return;
+
+          char buf[32];
+
+          now.strftime(buf, sizeof(buf), "%H:%M");
+          if (strcmp(lv_label_get_text(id(status_time)), buf) != 0)
+            lv_label_set_text(id(status_time), buf);
+
+          if (strcmp(lv_label_get_text(id(home_clock)), buf) != 0)
+            lv_label_set_text(id(home_clock), buf);
+
+          const std::string date =
+              str_sprintf("%s %u", now.strftime("%A, %b").c_str(), now.day_of_month);
+
+          if (!lv_obj_has_flag(id(saver_overlay), LV_OBJ_FLAG_HIDDEN) &&
+              !lv_obj_has_flag(id(saver_clock), LV_OBJ_FLAG_HIDDEN)) {
+            if (strcmp(lv_label_get_text(id(saver_time)), buf) != 0)
+              lv_label_set_text(id(saver_time), buf);
+            if (strcmp(lv_label_get_text(id(saver_date)), date.c_str()) != 0)
+              lv_label_set_text(id(saver_date), date.c_str());
+          }
+
+          if (strcmp(lv_label_get_text(id(home_date)), date.c_str()) != 0)
+            lv_label_set_text(id(home_date), date.c_str());
+
+      - if:
+          condition:
+            lambda: |-
+              if (id(ui_page) != 0 || id(ui_greeting) == 0)
+                return false;
+              const auto now = id(ha_time).now();
+              return now.is_valid() && now.hour < 5;
+          then:
+            - lvgl.md3_app_bar.update: {id: page_bar, title: "Good night"}
+            - globals.set:
+                id: ui_greeting
+                value: "0"
+      - if:
+          condition:
+            lambda: |-
+              if (id(ui_page) != 0 || id(ui_greeting) == 1)
+                return false;
+              const auto now = id(ha_time).now();
+              return now.is_valid() && now.hour >= 5 && now.hour < 12;
+          then:
+            - lvgl.md3_app_bar.update: {id: page_bar, title: "Good morning"}
+            - globals.set:
+                id: ui_greeting
+                value: "1"
+      - if:
+          condition:
+            lambda: |-
+              if (id(ui_page) != 0 || id(ui_greeting) == 2)
+                return false;
+              const auto now = id(ha_time).now();
+              return now.is_valid() && now.hour >= 12 && now.hour < 18;
+          then:
+            - lvgl.md3_app_bar.update: {id: page_bar, title: "Good afternoon"}
+            - globals.set:
+                id: ui_greeting
+                value: "2"
+      - if:
+          condition:
+            lambda: |-
+              if (id(ui_page) != 0 || id(ui_greeting) == 3)
+                return false;
+              const auto now = id(ha_time).now();
+              return now.is_valid() && now.hour >= 18;
+          then:
+            - lvgl.md3_app_bar.update: {id: page_bar, title: "Good evening"}
+            - globals.set:
+                id: ui_greeting
+                value: "3"

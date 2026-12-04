@@ -1,0 +1,185 @@
+# Tab5 board core: ESP32-P4, C6 hosting, buses, expanders, and display integration.
+
+esphome:
+  name: tab5-hmi
+  friendly_name: M5Stack Tab5 HMI
+  min_version: 2026.11.0
+
+globals:
+  - id: wifi_connected_since
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: api_connected_since
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+
+  - id: c6_firmware_update_started
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+  - id: background_http_busy
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+esp32:
+  variant: esp32p4
+  flash_size: 16MB
+  engineering_sample: true
+
+  cpu_frequency: ${cpu_frequency}
+  flash_mode: qio
+  flash_frequency: 80MHz
+  framework:
+    type: esp-idf
+
+    version: recommended
+    advanced:
+      enable_idf_experimental_features: true
+
+      compiler_optimization: PERF
+
+      loop_task_stack_size: 32768
+      flash_chip: generic
+    sdkconfig_options:
+      CONFIG_FREERTOS_ISR_STACKSIZE: "8192"
+
+      CONFIG_CACHE_L2_CACHE_256KB: "y"
+
+      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: "y"
+      CONFIG_SPIRAM_RODATA: "y"
+      CONFIG_SPIRAM_XIP_FROM_PSRAM: "y"
+      CONFIG_SPIRAM_FLASH_LOAD_TO_PSRAM: "y"
+
+      CONFIG_LOG_DYNAMIC_LEVEL_CONTROL: "y"
+
+      CONFIG_LOG_TAG_LEVEL_IMPL_NONE: "n"
+      CONFIG_LOG_TAG_LEVEL_IMPL_CACHE_AND_LINKED_LIST: "y"
+
+# The optional online wallpaper images use this request client.
+http_request:
+  timeout: 2s
+  max_concurrent_requests: 1
+  verify_ssl: false
+
+# The C6 supplies Wi-Fi, so a factory device cannot download its own
+# firmware over the network. This URL is fetched at build time, verified
+# against the pinned digest, and embedded in the P4 image.
+update:
+  - platform: esp32_hosted
+    id: c6_firmware
+    name: "C6 co-processor firmware"
+    type: embedded
+    url: https://esphome.github.io/esp-hosted-firmware/v3.1.0/network_adapter_esp32c6.bin
+    sha256: 4ac31b47eb3bf7e239e657173dcb317433a2cc7799a4ec518aeda9856d06d614
+    # Install once per boot only when the C6 reports a different version.
+    on_update_available:
+      then:
+        - if:
+            condition:
+              lambda: return !id(c6_firmware_update_started);
+            then:
+              - globals.set:
+                  id: c6_firmware_update_started
+                  value: "true"
+              - update.perform:
+                  id: c6_firmware
+
+esp32_hosted:
+  variant: esp32c6
+  sdio_frequency: 40MHz
+  use_psram: true
+  clk_pin: GPIO12
+  cmd_pin: GPIO13
+  d0_pin: GPIO11
+  d1_pin: GPIO10
+  d2_pin: GPIO9
+  d3_pin: GPIO8
+  reset_pin: GPIO15
+  slot: 1
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: ${log_level}
+  logs:
+    lvgl: ERROR
+    wifi: WARN
+    api: WARN
+    component: WARN
+    safe_mode: WARN
+    esp32_hosted: WARN
+    esp_hosted: WARN
+
+    sendspin.hub: ERROR
+    sendspin.media_source: ERROR
+    sendspin.image: ERROR
+    sendspin.text_sensor: ERROR
+    sendspin.sensor: ERROR
+    sendspin.switch: ERROR
+    sendspin.media_player: ERROR
+
+psram:
+  mode: hex
+  speed: 200MHz
+
+api:
+  on_client_connected:
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          id(api_connected_since) = now == 0 ? 1 : now;
+          ESP_LOGI("tab5-hmi", "API client connected");
+  on_client_disconnected:
+    then:
+      - globals.set:
+          id: api_connected_since
+          value: "0"
+      - logger.log:
+          level: INFO
+          tag: tab5-hmi
+          format: "API client disconnected"
+
+ota:
+  platform: esphome
+
+wifi:
+  power_save_mode: none
+  on_connect:
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          id(wifi_connected_since) = now == 0 ? 1 : now;
+          ESP_LOGI("tab5-hmi", "Wi-Fi connected");
+  on_disconnect:
+    then:
+      - globals.set:
+          id: wifi_connected_since
+          value: "0"
+      - logger.log:
+          level: INFO
+          tag: tab5-hmi
+          format: "Wi-Fi disconnected"
+
+i2c:
+  - id: bsp_bus
+    sda: GPIO31
+    scl: GPIO32
+    frequency: 400kHz
+
+pi4ioe5v6408:
+  - id: pi4ioe1
+    address: 0x43
+  - id: pi4ioe2
+    address: 0x44
+
+esp_ldo:
+  - voltage: 2.5V
+    channel: 3
+
+lvgl:
+  rotation: ${ui_rotation}
+  touchscreens:
+    - touch

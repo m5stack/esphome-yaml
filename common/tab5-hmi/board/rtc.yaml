@@ -1,0 +1,15 @@
+# Tab5 RX8130CE battery-backed RTC at 0x32.
+
+time:
+  - platform: rx8130
+    id: rtc
+    i2c_id: bsp_bus
+    address: 0x32
+
+  - platform: homeassistant
+    id: ha_time
+
+interval:
+  - interval: 6h
+    then:
+      - rx8130.write_time: rtc

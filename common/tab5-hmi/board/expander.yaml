@@ -1,0 +1,68 @@
+# Tab5 PI4IOE5V6408 power rails and enables (U6 0x43, U7 0x44).
+
+switch:
+  - platform: gpio
+    id: wifi_power
+    name: "Wi-Fi power"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 0
+    restore_mode: ALWAYS_ON
+
+  - platform: gpio
+    id: speaker_enable
+    name: "Speaker enable"
+    pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 1
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    id: ext_5v
+    name: "EXT 5V"
+    pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 2
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    id: usb_5v
+    name: "USB-A 5 V"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 3
+    restore_mode: ALWAYS_ON
+
+  - platform: gpio
+    id: quick_charge
+    name: "Quick charge"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 5
+      inverted: true
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    id: charger_enable
+    name: "Charger enable"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 7
+    restore_mode: ALWAYS_ON
+
+  - platform: gpio
+    id: rf_internal_antenna
+    name: "Internal antenna"
+    pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 0
+      inverted: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: gpio
+    id: power_off_pulse
+    internal: true
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 4
+    restore_mode: ALWAYS_OFF
