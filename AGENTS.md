@@ -13,6 +13,7 @@ that matches the step you are on:
 | Read the hardware, choose components, write the YAML and lambdas | `m5-yaml-authoring` |
 | `esphome config` / `compile`, warnings, boot order, memory, flashing, boot logs, crash decoding | `m5-firmware-verify` |
 | Render an LVGL UI on the host, take snapshots and review them | `m5-ui-preview` |
+| Bind UI widgets to device and Home Assistant entities, HA actions, what runs on the device vs in HA | `m5-ui-ha-binding` |
 | Move configs to a new ESPHome release | `esphome-version-upgrade` |
 
 ## What is in this repository
@@ -70,6 +71,8 @@ Before using any component, read its documentation on https://esphome.io or, for
   before writing code. If a lambda grows beyond a few lines, it probably belongs in a component.
 - Displays: on boards with enough flash and PSRAM, build the UI with LVGL. Ask the user whether to use the
   Material Design 3 widgets from the fork's `feat-md3-widget` branch.
+- The device exposes entities and runs simple, local automations; multi-device logic, schedules and user
+  policy belong in Home Assistant automations (`m5-ui-ha-binding`).
 - Secrets only through `!secret`; never commit credentials, and never print them in logs or reports.
 
 ## Done means verified

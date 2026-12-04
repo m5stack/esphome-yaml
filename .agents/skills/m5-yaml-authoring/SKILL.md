@@ -89,6 +89,8 @@ intervals on a shared I2C bus slows every other device on it.
 - Ask the user whether to use the Material Design 3 widgets from `feat-md3-widget`
   (`material_design3`). They give a modern look but add flash; mention the cost.
 - Keep the UI driven by Home Assistant entities and local state, not by polling in display lambdas.
+- Bind widgets to entities with the patterns in `m5-ui-ha-binding` (one-way updates, `lvgl` entity
+  platforms, loop-free two-way bindings).
 - Make a host preview of every UI and review its snapshots with `m5-ui-preview` before flashing.
 
 ## 8. Home Assistant
