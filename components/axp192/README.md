@@ -246,3 +246,7 @@ switch:
       name: "Vibration Motor"
 
 ```
+
+A second example is available for [M5StickC PLUS](https://docs.m5stack.com/en/core/StickC-Plus) (ESP32-PICO-D4 + AXP192): [`examples/kit/stickc-plus.example.yaml`](../../examples/kit/stickc-plus.example.yaml).
+
+On this board the AXP192 only powers the display: LDO2 (`DLDO2`) drives the backlight brightness and LDO3 (`DLDO3`) powers the ST7789v2 panel logic (DCDC3 is not connected to the display on this board, unlike the Core2). The board has no AXP192-driven LED or vibration motor switch, so these are omitted (the red status LED is wired directly to a GPIO instead).
