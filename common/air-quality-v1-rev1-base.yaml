@@ -18,7 +18,7 @@ substitutions:
 esphome:
   name: air-quality-v1-rev1
   friendly_name: Air Quality V1.1 Kit
-  min_version: 2025.5.0
+  min_version: 2026.11.0
   on_boot:
     then:
       # read the RTC time once when the system boots
@@ -155,7 +155,7 @@ sensor:
     humidity:
       id: sen55_humi
       name: "SEN55 Humidity"
-    voc:
+    voc_index:
       name: "VOC"
       id: sen55_voc
       algorithm_tuning:
@@ -165,7 +165,7 @@ sensor:
         gating_max_duration_minutes: 180
         std_initial: 50
         gain_factor: 230
-    nox:
+    nox_index:
       id: sen55_nox
       name: "NOX"
 
@@ -229,7 +229,7 @@ font:
 
 
 display:
-  - platform: waveshare_epaper
+  - platform: epaper_spi
     id: epaper_disp
     cs_pin: GPIO4
     dc_pin:
@@ -238,8 +238,8 @@ display:
     busy_pin: GPIO1
     reset_pin: GPIO2
     data_rate: 40000000
-    model: 1.54inv2   # support black/white
-    full_update_every: 360  # frequent refresh could damage the display
+    model: waveshare-1.54in-v2
+    full_update_every: 255  # schema maximum; frequent refresh could damage the display
     update_interval: 60s    # increase display component update interval
     pages:
       - id: main_page
@@ -252,7 +252,7 @@ display:
           auto humi = (id(sen55_humi).state + id(scd40_humi).state) / 2;
           it.printf(30, 100, id(montserrat), "%.1f °C", temp);
           it.print(105, 100, id(extra_icon), "${mdi_water_outline}");
-          it.printf(135, 100, id(montserrat), "%.1f% %", humi);
+          it.printf(135, 100, id(montserrat), "%.1f%%", humi);
           it.print(5, 128, id(extra_icon), "${mdi_CO2}");
           it.printf(35, 128, id(montserrat), "%.0f ppm", id(scd40_co2).state);
           it.print(5, 158, id(extra_icon), "${mdi_weather_hazy}");
@@ -264,7 +264,7 @@ display:
           it.print(5, 25, id(extra_icon), "${mdi_thermometer}");
           it.printf(35, 25, id(montserrat), "%.1f °C", id(scd40_temp).state);
           it.print(95, 25, id(extra_icon), "${mdi_water_outline}");
-          it.printf(125, 25, id(montserrat), "%.1f% %", id(scd40_humi).state);
+          it.printf(125, 25, id(montserrat), "%.1f%%", id(scd40_humi).state);
           it.print(5, 50, id(extra_icon), "${mdi_CO2}");
           it.printf(35, 50, id(montserrat), "%.0f ppm", id(scd40_co2).state);
           it.print(5, 70, id(montserrat), "SEN55");
