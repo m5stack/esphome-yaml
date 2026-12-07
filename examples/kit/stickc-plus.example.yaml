@@ -1,6 +1,16 @@
 esphome:
   name: m5stickc-plus
   friendly_name: M5StickC-Plus
+  on_boot:
+    # AXP192 setup runs at IO (900) priority and disables LDO3 (DLDO3) at
+    # boot (it's the Core2's vibration motor rail). The ST7789 display sets
+    # up at DATA (600) priority, so without this, the panel logic rail is
+    # still off when the display sends its init sequence and the screen
+    # stays dark. Priority 899 runs after AXP192 setup but before the
+    # display's, so the rail is up in time.
+    - priority: 899
+      then:
+        - output.turn_on: lcd_power
 
 esp32:
   board: m5stick-c
@@ -101,9 +111,8 @@ output:
     max_voltage: 3300
 
   # ST7789v2 panel logic power. On the StickC Plus, LDO3 is wired to
-  # LCD_LOGIC_VCC. AXP192::setup() disables LDO3 at boot (it's the Core2's
-  # vibration motor rail), so this output/light must turn it back on before
-  # the display is initialized.
+  # LCD_LOGIC_VCC. Turned on early by the on_boot automation above (see
+  # esphome: section) so the rail is up before the display is initialized.
   - platform: axp192
     channel: DLDO3
     id: lcd_power
@@ -128,7 +137,7 @@ light:
   - platform: binary
     name: "LCD Power"
     output: lcd_power
-    restore_mode: ALWAYS_ON #Always want to have a display on when we boot up
+    restore_mode: ALWAYS_ON #Keeps the entity state in sync; the on_boot automation above is what actually powers the rail in time for display init
 
   - platform: monochromatic
     name: "Red LED"
