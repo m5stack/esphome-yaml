@@ -1,6 +1,7 @@
 esphome:
   name: unit-fader
   friendly_name: Unit Fader
+  min_version: 2026.11.0
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -12,12 +13,9 @@ logger:
 
 # Enable Home Assistant API
 api:
-  encryption:
-    key: "8JyzxRcuHp1rkpulplMm8ZVSJo3+llKH4XRshq2H17Y="
 
 ota:
   - platform: esphome
-    password: "b5afc47430b57e9732b1dfdec96545e5"
 
 wifi:
   ssid: !secret wifi_ssid
@@ -25,7 +23,6 @@ wifi:
 
   ap:
     ssid: "Unit-Fader Fallback Hotspot"
-    password: "WjWzPmAhE0mC"
 
 captive_portal:
     
@@ -42,7 +39,7 @@ sensor:
 
 light:
   - platform: esp32_rmt_led_strip
-    rgb_order: GRB
+    channel_colors: GRB
     pin: GPIO2
     num_leds: 14
     name: "Fader LED Strip"

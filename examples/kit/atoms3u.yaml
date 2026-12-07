@@ -2,9 +2,10 @@ esphome:
   friendly_name: M5Stack AtomS3U
   name: atoms3u
   name_add_mac_suffix: true
+  min_version: 2026.11.0
   project:
     name: m5stack.atoms3u
-    version: 2026.3.0
+    version: 2026.12.0
 
 esp32:
   variant: esp32s3
@@ -68,7 +69,7 @@ climate:
 
 light:
   - platform: esp32_rmt_led_strip
-    rgb_order: GRB
+    channel_colors: GRB
     pin: GPIO35
     num_leds: 1
     chipset: ws2812

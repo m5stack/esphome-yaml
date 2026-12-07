@@ -1,6 +1,7 @@
 esphome:
   name: unit-tube-pressure
   friendly_name: M5Stack Unit Tube Pressure
+  min_version: 2026.11.0
 
 esp32:
   variant: esp32s3
@@ -12,12 +13,9 @@ logger:
 
 # Enable Home Assistant API
 api:
-  encryption:
-    key: "8ratEFYK2ucP2NGR20RlHE02N41L3b92IX+/vqqvcUU=" # example key, you are supposed to generate a new one
 
 ota:
   - platform: esphome
-    password: "fb969e9338634640cf1c48ec89f1c78f" # example passwd, you are supposed to generate a new one
 
 wifi:
   ssid: !secret wifi_ssid
@@ -25,7 +23,6 @@ wifi:
 
   ap:
     ssid: "Tubepressure Fallback Hotspot"
-    password: "bKYWUw1jrJQV"
 
 captive_portal:
     
@@ -33,7 +30,7 @@ sensor:
   - platform: adc
     pin: GPIO1
     id: adc_voltage
-    attenuation: 11db
+    attenuation: 12db
     update_interval: 100ms
     unit_of_measurement: "V"
     accuracy_decimals: 3
