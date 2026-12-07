@@ -93,6 +93,14 @@ binary_sensor:
       number: GPIO37
       inverted: true
     name: "Button A"
+    # Lights the red status LED while held, as a visual self-test of the
+    # button and LED wiring. Drives the output directly, so the "Red LED"
+    # light entity's reported state won't track this (it only reflects
+    # commands sent through the light itself).
+    on_press:
+      - output.turn_on: red_led_output
+    on_release:
+      - output.turn_off: red_led_output
 
   - platform: gpio
     pin:
@@ -144,7 +152,13 @@ light:
     output: red_led_output
 
 remote_transmitter:
-  - pin: GPIO9
+  # IR LED is wired the same way as the red status LED: anode to 3.3V, cathode
+  # to the GPIO (active-low). Without inverted: true here, the idle level
+  # would hold the LED lit continuously and the carrier pulses would turn it
+  # off instead of on.
+  - pin:
+      number: GPIO9
+      inverted: true
     carrier_duty_percent: 50%
 
 display:
