@@ -1,6 +1,10 @@
+# AXP192
+
 > [!NOTE]
 > This feature is based on a community contribution and has been merged to move development forward.
 > Full validation within the official M5Stack ESPHome integration is still in progress, and additional testing across hardware variants is planned.
+
+## M5Stack Core2 example
 
 The below example was for [M5Stack Core2](https://docs.m5stack.com/en/core/core2) (SKU: K010, original version)
 
@@ -247,9 +251,11 @@ switch:
 
 ```
 
+## M5StickC PLUS example
+
 A second example is available for [M5StickC PLUS](https://docs.m5stack.com/en/core/StickC-Plus) (ESP32-PICO-D4 + AXP192): [`examples/kit/stickc-plus.example.yaml`](../../examples/kit/stickc-plus.example.yaml).
 
-Rail mapping on this board:
+### Rail mapping
 
 - **DCDC1** supplies the ESP32-PICO-D4. `AXP192::setup()` never touches DC1, so it's left untouched and stays on the PMU's power-on default.
 - **LDO2** (`DLDO2`) drives the backlight brightness.
