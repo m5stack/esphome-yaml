@@ -249,4 +249,11 @@ switch:
 
 A second example is available for [M5StickC PLUS](https://docs.m5stack.com/en/core/StickC-Plus) (ESP32-PICO-D4 + AXP192): [`examples/kit/stickc-plus.example.yaml`](../../examples/kit/stickc-plus.example.yaml).
 
-On this board, DCDC1 supplies the ESP32-PICO-D4 (handled automatically by the AXP192 component's own setup) while LDO2 (`DLDO2`) drives the backlight brightness and LDO3 (`DLDO3`) powers the ST7789v2 panel logic (DCDC3 is not connected to the display on this board, unlike the Core2). AXP192::setup() disables LDO3 at boot (it's the Core2's vibration motor rail), so the example re-enables it early via an `on_boot` automation, before the display initializes. The board has no AXP192-driven LED or vibration motor switch, so these are omitted (the red status LED is wired directly to a GPIO instead).
+Rail mapping on this board:
+
+- **DCDC1** supplies the ESP32-PICO-D4. `AXP192::setup()` never touches DC1, so it's left untouched and stays on the PMU's power-on default.
+- **LDO2** (`DLDO2`) drives the backlight brightness.
+- **LDO3** (`DLDO3`) powers the ST7789v2 panel logic. `AXP192::setup()` disables LDO3 at boot, since it's the Core2's vibration motor rail there, so the example re-enables it early via an `on_boot` automation, before the display initializes.
+- **DCDC3** is not connected to the display on this board, unlike the Core2.
+
+The board has no AXP192-driven LED or vibration motor switch, so these are omitted (the red status LED is wired directly to a GPIO instead).
