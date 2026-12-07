@@ -15,7 +15,7 @@ esp32:
 
 improv_serial:
 
-esp32_improv:
+improv_ble:
   authorizer: none
 
 wifi:

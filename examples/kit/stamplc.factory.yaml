@@ -30,7 +30,7 @@ logger:
 
 improv_serial:
 
-esp32_improv:
+improv_ble:
   authorizer: none
 
 # Enable Home Assistant API
