@@ -8,8 +8,6 @@ updates:
       time: "03:17"
       timezone: "Asia/Hong_Kong"
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
     commit-message:
       prefix: deps
       include: scope
@@ -22,9 +20,6 @@ updates:
       time: "03:17"
       timezone: "Asia/Hong_Kong"
     open-pull-requests-limit: 5
-    labels:
-      - dependencies
-      - github-actions
     groups:
       github-actions:
         applies-to: version-updates
