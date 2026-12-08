@@ -35,6 +35,9 @@ esp32:
   flash_frequency: 80MHz
   framework:
     type: esp-idf
+    components:
+      # esp-sr 2.6.0 still includes compile_register.cmake, which esp-dl removed in 3.3.16.
+      - espressif/esp-dl==3.3.15
 
     version: recommended
     advanced:

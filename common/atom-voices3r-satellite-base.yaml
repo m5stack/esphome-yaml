@@ -47,6 +47,9 @@ esp32:
   cpu_frequency: 240MHz
   framework:
     type: esp-idf
+    components:
+      # esp-sr 2.6.0 still includes compile_register.cmake, which esp-dl removed in 3.3.16.
+      - espressif/esp-dl==3.3.15
     sdkconfig_options:
       CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
       CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"

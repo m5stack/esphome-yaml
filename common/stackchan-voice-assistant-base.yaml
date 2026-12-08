@@ -144,6 +144,9 @@ esp32:
   flash_mode: qio
   framework:
     type: esp-idf
+    components:
+      # esp-sr 2.6.0 still includes compile_register.cmake, which esp-dl removed in 3.3.16.
+      - espressif/esp-dl==3.3.15
     advanced:
       flash_chip: generic    
     ## Note: Disable these configurations if you face the boot loop issue.
