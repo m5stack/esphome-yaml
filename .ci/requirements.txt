@@ -1,0 +1,3 @@
+# CI's single source of truth for the ESPHome stable release under test.
+# Dependabot updates this exact pin; workflows install this file.
+esphome==2026.11.2
