@@ -297,7 +297,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update draft release
-        uses: actions/github-script@v9.0.0
+        uses: actions/github-script@v9
         env:
           RELEASE_DIR: ${{ runner.temp }}/release-assets
           RELEASE_VERSION: ${{ steps.package.outputs.version }}
