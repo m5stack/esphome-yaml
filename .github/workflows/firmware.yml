@@ -14,7 +14,7 @@ on:
         required: false
         default: false
         type: boolean
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
@@ -47,11 +47,10 @@ concurrency:
 jobs:
   prepare:
     name: Prepare ESPHome environment
-    # pull_request_target is safe here because the workflow file comes from the
-    # base branch, but source code is checked out and executed on a public repo's
-    # self-hosted runner. Only branches in this repository are allowed.
-    if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: [self-hosted, linux, x64, m5-esphome-device-builder]
+    # Fork PRs never get a self-hosted runner. Only PR branches in this
+    # repository are allowed to execute the build workflow.
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 30
     outputs:
       count: ${{ steps.discover.outputs.count }}
@@ -61,7 +60,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -84,7 +83,7 @@ jobs:
           args=(--github-output "$GITHUB_OUTPUT")
           if [[ -n "${REQUESTED_CONFIGS:-}" ]]; then
             args+=(--requested "$REQUESTED_CONFIGS")
-          elif [[ "$EVENT_NAME" == "pull_request_target" ]]; then
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
             args+=(--changed-from "$BASE_SHA" --changed-to "$HEAD_SHA")
           fi
           python3 .ci/scripts/firmware_ci.py discover "${args[@]}"
@@ -126,7 +125,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    runs-on: [self-hosted, linux, x64, m5-esphome-device-builder]
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 120
     env:
       CONFIG_PATH: ${{ matrix.path }}
@@ -139,7 +138,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Configure persistent build paths
@@ -251,8 +250,8 @@ jobs:
     needs:
       - prepare
       - build
-    if: ${{ always() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.count != '0' && github.repository == 'm5stack/esphome-yaml' && github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || (inputs.configs == '' && !inputs.validation_only)) }}
-    runs-on: [self-hosted, linux, x64, m5-esphome-device-builder]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.count != '0' && github.repository == 'm5stack/esphome-yaml' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || (inputs.configs == '' && !inputs.validation_only)) }}
+    runs-on: [self-hosted, linux, x64]
     timeout-minutes: 20
     permissions:
       contents: write
