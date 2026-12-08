@@ -56,6 +56,7 @@ jobs:
       count: ${{ steps.discover.outputs.count }}
       matrix: ${{ steps.discover.outputs.matrix }}
       venv: ${{ steps.venv.outputs.venv }}
+      python_lib: ${{ steps.venv.outputs.python_lib }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -94,6 +95,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python_lib="${pythonLocation:?pythonLocation is not set}/lib"
+          export LD_LIBRARY_PATH="${python_lib}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
           cache_root="${RUNNER_TOOL_CACHE}/m5-esphome/venvs"
           requirements_hash="$(sha256sum .ci/requirements.txt | cut -d' ' -f1)"
           venv="${cache_root}/${requirements_hash}"
@@ -113,6 +116,12 @@ jobs:
               --requirement .ci/requirements.txt
           fi
 
+          if ! "$venv/bin/python" -c 'import ctypes; import freetype'; then
+            # Native extensions must load with the toolcache libpython, not the
+            # runner's system libpython.
+            rm -f "$ready_stamp"
+            exit 1
+          fi
           if ! "$venv/bin/esphome" version; then
             # Do not trust a venv whose entry point cannot start.
             rm -f "$ready_stamp"
@@ -120,6 +129,7 @@ jobs:
           fi
           touch "$ready_stamp"
           echo "venv=$venv" >> "$GITHUB_OUTPUT"
+          echo "python_lib=$python_lib" >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.path }}
@@ -135,6 +145,7 @@ jobs:
       CONFIG_PATH: ${{ matrix.path }}
       CONFIG_ID: ${{ matrix.id }}
       ESPHOME_BIN: ${{ needs.prepare.outputs.venv }}/bin/esphome
+      PYTHON_LIB: ${{ needs.prepare.outputs.python_lib }}
       VALIDATION_ONLY: ${{ inputs.validation_only && 'true' || 'false' }}
       CCACHE_MAXSIZE: "10G"
       PYTHONUNBUFFERED: "1"
@@ -172,6 +183,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export LD_LIBRARY_PATH="${PYTHON_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           mkdir -p "$LOG_DIR"
           "$ESPHOME_BIN" config "$CONFIG_PATH" 2>&1 | tee "$LOG_DIR/config.log"
           if grep -En '^(WARNING|ERROR)([[:space:]:]|$)|deprecated' "$LOG_DIR/config.log"; then
@@ -184,6 +196,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export LD_LIBRARY_PATH="${PYTHON_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           mkdir -p "$LOG_DIR"
           "$ESPHOME_BIN" compile "$CONFIG_PATH" 2>&1 | tee "$LOG_DIR/compile.log"
 
@@ -215,6 +228,7 @@ jobs:
           COMPILE_OUTCOME: ${{ steps.compile.outcome }}
         run: |
           set -euo pipefail
+          export LD_LIBRARY_PATH="${PYTHON_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           version="$("$ESPHOME_BIN" version 2>&1 | tail -1)"
           {
             echo "### \`$CONFIG_PATH\`"
