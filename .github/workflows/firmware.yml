@@ -103,18 +103,22 @@ jobs:
           find "$cache_root" -mindepth 1 -maxdepth 1 -type d \
             ! -name "$requirements_hash" -exec rm -rf {} +
 
-          if [[ ! -x "$venv/bin/esphome" ]]; then
-            tmp="${venv}.tmp.$$"
-            trap 'rm -rf "$tmp"' EXIT
-            python -m venv "$tmp"
-            "$tmp/bin/python" -m pip install --disable-pip-version-check \
-              --requirement .ci/requirements.txt
+          ready_stamp="$venv/.esphome-install-complete"
+          if [[ ! -f "$ready_stamp" ]]; then
+            # venv scripts contain absolute interpreter paths, so the venv must
+            # be created directly at its final cache path.
             rm -rf "$venv"
-            mv "$tmp" "$venv"
-            trap - EXIT
+            python -m venv "$venv"
+            "$venv/bin/python" -m pip install --disable-pip-version-check \
+              --requirement .ci/requirements.txt
           fi
 
-          "$venv/bin/esphome" version
+          if ! "$venv/bin/esphome" version; then
+            # Do not trust a venv whose entry point cannot start.
+            rm -f "$ready_stamp"
+            exit 1
+          fi
+          touch "$ready_stamp"
           echo "venv=$venv" >> "$GITHUB_OUTPUT"
 
   build:
