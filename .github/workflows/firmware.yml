@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       configs:
-        description: "Comma- or newline-separated example config paths; empty builds .ci/firmware-targets.txt"
+        description: "Comma- or newline-separated example config paths; empty builds every target in .ci/firmware-targets.toml"
         required: false
         default: ""
         type: string
@@ -20,9 +20,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".ci/firmware-targets.txt"
-      - ".ci/requirements.txt"
-      - ".ci/scripts/**"
+      - ".ci/**"
       - ".github/workflows/firmware.yml"
       - "common/**"
       - "components/**"
@@ -39,24 +37,31 @@ permissions:
   contents: read
 
 concurrency:
-  # The self-hosted builder shares toolchain and ccache directories, so all runs
-  # must be serialized even when multiple workflow events arrive together.
-  group: m5-esphome-device-builder
-  cancel-in-progress: false
+  # One run per ref. A newer PR push replaces the older run; main, schedule
+  # and manual runs queue so a release build is never cancelled. Caches are
+  # per runner, so separate runners build in parallel without sharing state.
+  group: firmware-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Runner requirements: Linux (x64 or arm64) with Docker Engine, the runner
+# user in the docker group, python3 >= 3.11 for the stdlib helpers in
+# .ci/scripts/, and the label esphome-docker. Caches live under
+# $RUNNER_TOOL_CACHE/m5-esphome-docker unless the runner's .env sets
+# ESPHOME_CI_CACHE_ROOT (for example a disk shared with an ephemeral VM).
 
 jobs:
   prepare:
-    name: Prepare ESPHome environment
+    name: Discover targets
     # Fork PRs never get a self-hosted runner. Only PR branches in this
     # repository are allowed to execute the build workflow.
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: [self-hosted, linux, x64]
-    timeout-minutes: 30
+    runs-on: [self-hosted, linux, esphome-docker]
+    timeout-minutes: 15
     outputs:
       count: ${{ steps.discover.outputs.count }}
       matrix: ${{ steps.discover.outputs.matrix }}
-      venv: ${{ steps.venv.outputs.venv }}
-      python_lib: ${{ steps.venv.outputs.python_lib }}
+      image: ${{ steps.discover.outputs.image }}
+      version: ${{ steps.discover.outputs.version }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -64,13 +69,6 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: .ci/requirements.txt
 
       - name: Discover firmware configs
         id: discover
@@ -89,103 +87,66 @@ jobs:
           fi
           python3 .ci/scripts/firmware_ci.py discover "${args[@]}"
 
-      - name: Prepare pinned ESPHome virtualenv
-        id: venv
-        if: steps.discover.outputs.count != '0'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python_lib="${pythonLocation:?pythonLocation is not set}/lib"
-          export LD_LIBRARY_PATH="${python_lib}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-          cache_root="${RUNNER_TOOL_CACHE}/m5-esphome/venvs"
-          requirements_hash="$(sha256sum .ci/requirements.txt | cut -d' ' -f1)"
-          venv="${cache_root}/${requirements_hash}"
-          mkdir -p "$cache_root"
-          # This workflow is serialized by concurrency; older pinned venvs are
-          # no longer needed after the requirements hash changes.
-          find "$cache_root" -mindepth 1 -maxdepth 1 -type d \
-            ! -name "$requirements_hash" -exec rm -rf {} +
-
-          ready_stamp="$venv/.esphome-install-complete"
-          if [[ ! -f "$ready_stamp" ]]; then
-            # venv scripts contain absolute interpreter paths, so the venv must
-            # be created directly at its final cache path.
-            rm -rf "$venv"
-            python -m venv "$venv"
-            "$venv/bin/python" -m pip install --disable-pip-version-check \
-              --requirement .ci/requirements.txt
-          fi
-
-          if ! "$venv/bin/python" -c 'import ctypes; import freetype'; then
-            # Native extensions must load with the toolcache libpython, not the
-            # runner's system libpython.
-            rm -f "$ready_stamp"
-            exit 1
-          fi
-          if ! "$venv/bin/esphome" version; then
-            # Do not trust a venv whose entry point cannot start.
-            rm -f "$ready_stamp"
-            exit 1
-          fi
-          touch "$ready_stamp"
-          echo "venv=$venv" >> "$GITHUB_OUTPUT"
-          echo "python_lib=$python_lib" >> "$GITHUB_OUTPUT"
-
   build:
-    name: ${{ matrix.path }}
+    name: ${{ matrix.asset || matrix.path }}
     needs: prepare
     if: needs.prepare.outputs.count != '0'
     strategy:
       fail-fast: false
-      max-parallel: 1
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    runs-on: [self-hosted, linux, x64]
+    runs-on: [self-hosted, linux, esphome-docker]
     timeout-minutes: 120
     env:
       CONFIG_PATH: ${{ matrix.path }}
-      CONFIG_ID: ${{ matrix.id }}
-      ESPHOME_BIN: ${{ needs.prepare.outputs.venv }}/bin/esphome
-      PYTHON_LIB: ${{ needs.prepare.outputs.python_lib }}
+      ASSET: ${{ matrix.asset }}
+      TITLE: ${{ matrix.title }}
+      ESPHOME_IMAGE: ${{ needs.prepare.outputs.image }}
       VALIDATION_ONLY: ${{ inputs.validation_only && 'true' || 'false' }}
-      CCACHE_MAXSIZE: "10G"
-      PYTHONUNBUFFERED: "1"
     steps:
+      - name: Check runner
+        run: |
+          set -euo pipefail
+          docker info --format 'Docker {{.ServerVersion}} on {{.OperatingSystem}} ({{.Architecture}}), storage {{.Driver}}'
+          python3 -c 'import sys, tomllib; print("Python", sys.version.split()[0])'
+
       - name: Check out source
         uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Configure persistent build paths
-        shell: bash
+      - name: Configure build paths
         run: |
           set -euo pipefail
-          rm -rf \
-            "$RUNNER_TEMP/esphome-logs/$CONFIG_ID" \
-            "$RUNNER_TEMP/esphome-artifacts/$CONFIG_ID"
+          cache_root="${ESPHOME_CI_CACHE_ROOT:-$RUNNER_TOOL_CACHE/m5-esphome-docker}"
+          log_dir="$RUNNER_TEMP/esphome-logs/${{ matrix.id }}"
+          artifact_dir="$RUNNER_TEMP/esphome-artifacts/${{ matrix.id }}"
+          rm -rf "$log_dir" "$artifact_dir"
+          mkdir -p "$log_dir" "$artifact_dir"
           {
-            echo "ESPHOME_DATA_DIR=$RUNNER_TOOL_CACHE/m5-esphome/data/$CONFIG_ID"
-            echo "ESPHOME_ESP_IDF_PREFIX=$RUNNER_TOOL_CACHE/m5-esphome/esp-idf"
-            echo "ESPHOME_HOST_PREFIX=$RUNNER_TOOL_CACHE/m5-esphome/host"
-            echo "ESPHOME_PLATFORMIO_CCACHE_DIR=$RUNNER_TOOL_CACHE/m5-esphome/platformio-ccache"
-            echo "LOG_DIR=$RUNNER_TEMP/esphome-logs/$CONFIG_ID"
-            echo "ARTIFACT_DIR=$RUNNER_TEMP/esphome-artifacts/$CONFIG_ID"
+            # Toolchains and ccache are shared by every config on this runner;
+            # the data dir (external components, build tree) is per config.
+            echo "CACHE_DIR=$cache_root/cache"
+            echo "DATA_DIR=$cache_root/data/${{ matrix.id }}"
+            echo "LOG_DIR=$log_dir"
+            echo "ARTIFACT_DIR=$artifact_dir"
           } >> "$GITHUB_ENV"
 
-      - name: Create placeholder secrets
-        shell: bash
+      - name: Pull ESPHome image
         run: |
           set -euo pipefail
-          python3 .ci/scripts/firmware_ci.py prepare-secrets --config "$CONFIG_PATH"
+          # The digest pin makes this a no-op once the image is on the runner.
+          docker image inspect "$ESPHOME_IMAGE" >/dev/null 2>&1 || docker pull --quiet "$ESPHOME_IMAGE"
+
+      - name: Create placeholder secrets
+        run: python3 .ci/scripts/firmware_ci.py prepare-secrets --config "$CONFIG_PATH"
 
       - name: Validate configuration
         id: validate
-        shell: bash
         run: |
           set -euo pipefail
-          export LD_LIBRARY_PATH="${PYTHON_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          mkdir -p "$LOG_DIR"
-          "$ESPHOME_BIN" config "$CONFIG_PATH" 2>&1 | tee "$LOG_DIR/config.log"
+          .ci/scripts/esphome_docker.sh "$ESPHOME_IMAGE" "$CACHE_DIR" "$DATA_DIR" \
+            config "$CONFIG_PATH" 2>&1 | tee "$LOG_DIR/config.log"
           if grep -En '^(WARNING|ERROR)([[:space:]:]|$)|deprecated' "$LOG_DIR/config.log"; then
             echo "::warning title=ESPHome config warnings::$CONFIG_PATH produced warnings; see the run artifact."
           fi
@@ -193,16 +154,13 @@ jobs:
       - name: Compile firmware
         id: compile
         if: env.VALIDATION_ONLY != 'true'
-        shell: bash
         run: |
           set -euo pipefail
-          export LD_LIBRARY_PATH="${PYTHON_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          mkdir -p "$LOG_DIR"
-          "$ESPHOME_BIN" compile "$CONFIG_PATH" 2>&1 | tee "$LOG_DIR/compile.log"
+          .ci/scripts/esphome_docker.sh "$ESPHOME_IMAGE" "$CACHE_DIR" "$DATA_DIR" \
+            compile "$CONFIG_PATH" 2>&1 | tee "$LOG_DIR/compile.log"
 
       - name: Collect firmware and logs
-        if: always()
-        shell: bash
+        if: always() && steps.validate.outcome != 'skipped'
         env:
           COMPILE_OUTCOME: ${{ steps.compile.outcome }}
         run: |
@@ -215,50 +173,64 @@ jobs:
           fi
           python3 .ci/scripts/firmware_ci.py collect \
             --config "$CONFIG_PATH" \
-            --data-dir "$ESPHOME_DATA_DIR" \
+            --asset "$ASSET" \
+            --title "$TITLE" \
+            --data-dir "$DATA_DIR" \
             --artifact-dir "$ARTIFACT_DIR" \
             --log-dir "$LOG_DIR" \
             "${extra_args[@]}"
 
       - name: Write job summary
         if: always()
-        shell: bash
         env:
           VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
           COMPILE_OUTCOME: ${{ steps.compile.outcome }}
+          ESPHOME_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          export LD_LIBRARY_PATH="${PYTHON_LIB}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-          version="$("$ESPHOME_BIN" version 2>&1 | tail -1)"
           {
-            echo "### \`$CONFIG_PATH\`"
+            echo "### $TITLE (\`$ASSET\`)"
             echo
             echo "| Step | Result |"
             echo "| --- | --- |"
             echo "| ESPHome config | \`$VALIDATE_OUTCOME\` |"
             echo "| ESPHome compile | \`$COMPILE_OUTCOME\` |"
             echo
-            echo "ESPHome: \`$version\`"
+            echo "Config: \`$CONFIG_PATH\`, ESPHome \`$ESPHOME_VERSION\`"
+            if [[ -f "$ARTIFACT_DIR/build.json" ]]; then
+              python3 - "$ARTIFACT_DIR/build.json" <<'PY'
+          import json, sys
+          meta = json.load(open(sys.argv[1]))
+          if meta["files"]:
+              print()
+              print("| File | Size |")
+              print("| --- | ---: |")
+              for item in meta["files"].values():
+                  print(f"| `{item['name']}` | {item['size']:,} |")
+          PY
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload firmware and logs
-        if: always()
+        if: always() && steps.validate.outcome != 'skipped'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: esphome-${{ matrix.id }}
           path: ${{ env.ARTIFACT_DIR }}
           if-no-files-found: warn
           retention-days: 14
+          # Binaries and .xz files do not compress further.
           compression-level: 0
 
       - name: Clean generated build tree
         if: always()
-        shell: bash
         run: |
-          set -euo pipefail
           # Keep downloads, external components and the shared toolchain cache,
           # but do not retain multi-GB per-device object trees on the runner.
-          rm -rf "$ESPHOME_DATA_DIR/build" "$LOG_DIR" "$ARTIFACT_DIR"
+          rm -rf "$DATA_DIR/build" "$LOG_DIR" "$ARTIFACT_DIR"
+          # Remove the placeholder only if CI created it.
+          secrets="$(dirname "$CONFIG_PATH")/secrets.yaml"
+          if [[ -f "$secrets" ]] && [[ "$(head -1 "$secrets")" == "# Generated by CI."* ]]; then rm -f "$secrets"; fi
 
   release:
     name: Upload draft release
@@ -269,10 +241,13 @@ jobs:
       - prepare
       - build
     if: ${{ always() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.count != '0' && github.repository == 'm5stack/esphome-yaml' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || (inputs.configs == '' && !inputs.validation_only)) }}
-    runs-on: [self-hosted, linux, x64]
+    runs-on: [self-hosted, linux, esphome-docker]
     timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      ESPHOME_IMAGE: ${{ needs.prepare.outputs.image }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -287,37 +262,39 @@ jobs:
           path: ${{ runner.temp }}/release-download
           merge-multiple: false
 
-      - name: Batch-rename release assets
+      - name: Package release assets
         id: package
-        shell: bash
         run: |
           set -euo pipefail
           python3 .ci/scripts/release_assets.py \
-            --requirements .ci/requirements.txt \
             --input-dir "$RUNNER_TEMP/release-download" \
-            --output-dir "$RUNNER_TEMP/release-assets" \
+            --output-dir "$RUNNER_TEMP/release/assets" \
+            --version "$RELEASE_VERSION" \
+            --image "$ESPHOME_IMAGE" \
             --revision "$GITHUB_SHA" \
+            --commit-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA" \
             --github-output "$GITHUB_OUTPUT"
 
       - name: Write release summary
-        shell: bash
+        env:
+          NOTES_FILE: ${{ steps.package.outputs.notes_file }}
         run: |
           set -euo pipefail
           {
-            echo "### ESPHome ${{ steps.package.outputs.version }} Draft"
+            echo "### ESPHome $RELEASE_VERSION Draft"
             echo
-            echo "Prepared ${{ steps.package.outputs.firmware_count }} firmware pairs."
+            cat "$NOTES_FILE"
             echo
             echo '```text'
-            find "$RUNNER_TEMP/release-assets" -maxdepth 1 -type f -printf '%f\n' | sort
+            find "$RUNNER_TEMP/release/assets" -maxdepth 1 -type f -printf '%f\t%s\n' | sort
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update draft release
         uses: actions/github-script@v9
         env:
-          RELEASE_DIR: ${{ runner.temp }}/release-assets
-          RELEASE_VERSION: ${{ steps.package.outputs.version }}
+          RELEASE_DIR: ${{ runner.temp }}/release/assets
+          NOTES_FILE: ${{ steps.package.outputs.notes_file }}
         with:
           github-token: ${{ github.token }}
           script: |
@@ -328,11 +305,7 @@ jobs:
             const version = process.env.RELEASE_VERSION;
             const title = `ESPHome ${version} Draft`;
             const releaseDir = process.env.RELEASE_DIR;
-            const body = [
-              `Automated draft firmware build for ESPHome ${version}.`,
-              "",
-              `Source commit: ${context.serverUrl}/${owner}/${repo}/commit/${context.sha}`,
-            ].join("\n");
+            const body = fs.readFileSync(process.env.NOTES_FILE, "utf8");
 
             let release = null;
             try {
@@ -379,10 +352,12 @@ jobs:
               core.info(`Updating existing draft release ${release.id} (${title}).`);
             }
 
+            // Everything this workflow uploads, including names from older
+            // naming schemes, so a renamed asset does not linger in the draft.
             const managedAsset = (name) =>
               name === "SHA256SUMS" ||
               name === "release-manifest.json" ||
-              /\.(?:factory|ota)\.bin$/i.test(name);
+              /\.(?:factory\.bin|ota\.bin|elf\.xz|map\.xz)$/i.test(name);
             const existingAssets = await github.paginate(
               github.rest.repos.listReleaseAssets,
               { owner, repo, release_id: release.id, per_page: 100 },
@@ -407,14 +382,16 @@ jobs:
               throw new Error("No factory firmware found in release assets.");
             }
 
+            const contentType = (name) =>
+              name.endsWith(".json")
+                ? "application/json"
+                : name.endsWith(".xz")
+                  ? "application/x-xz"
+                  : name.endsWith(".bin")
+                    ? "application/octet-stream"
+                    : "text/plain; charset=utf-8";
             for (const name of files) {
               const data = fs.readFileSync(path.join(releaseDir, name));
-              const contentType =
-                name.endsWith(".bin")
-                  ? "application/octet-stream"
-                  : name.endsWith(".json")
-                    ? "application/json"
-                    : "text/plain; charset=utf-8";
               await github.rest.repos.uploadReleaseAsset({
                 owner,
                 repo,
@@ -422,7 +399,7 @@ jobs:
                 name,
                 data,
                 headers: {
-                  "content-type": contentType,
+                  "content-type": contentType(name),
                   "content-length": String(data.length),
                 },
               });
@@ -433,6 +410,4 @@ jobs:
 
       - name: Clean release workspace
         if: always()
-        shell: bash
-        run: |
-          rm -rf "$RUNNER_TEMP/release-download" "$RUNNER_TEMP/release-assets"
+        run: rm -rf "$RUNNER_TEMP/release-download" "$RUNNER_TEMP/release"
