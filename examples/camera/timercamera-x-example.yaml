@@ -30,7 +30,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Timercamera-X Fallback Hotspot"
-    password: "MMqixsgBKG0K"
+    password: !secret ap_password
 
 captive_portal:
 

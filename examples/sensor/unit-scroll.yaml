@@ -27,7 +27,7 @@ wifi:
 
   ap:
     ssid: "Unit Scroll Fallback Hotspot"
-    password: "vnVdFdBdrZza"
+    password: !secret ap_password
 
 captive_portal:
 

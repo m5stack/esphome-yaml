@@ -39,7 +39,7 @@ wifi:
   password: !secret wifi_password
   ap:
     ssid: "Atomic-Audio Fallback Hotspot"
-    password: "ZKrf3ezKfWJC"
+    password: !secret ap_password
 
 
 logger:

@@ -26,7 +26,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Atoms3R-Cam Fallback Hotspot"
-    password: "cHszEVmg1jad"
+    password: !secret ap_password
 
     
 

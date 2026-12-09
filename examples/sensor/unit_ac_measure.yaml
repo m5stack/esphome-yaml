@@ -26,7 +26,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Acmeasure Fallback Hotspot"
-    password: "nKhv9b4ENLWJ"
+    password: !secret ap_password
 
 external_components:
   - source: github://Jasionf/echo-pyramid-components@main

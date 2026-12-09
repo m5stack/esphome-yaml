@@ -28,7 +28,7 @@ wifi:
   password: !secret wifi_password
   ap:
     ssid: "Dial Fallback Hotspot"
-    password: "ufoNG0eGiUO7"
+    password: !secret ap_password
 
 font:
   - file: "gfonts://Roboto"

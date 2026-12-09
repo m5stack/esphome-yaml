@@ -33,7 +33,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Camer Fallback Hotspot"
-    password: "nSPRG7FiYdct"
+    password: !secret ap_password
 
 external_components:
   - source: github://DennisGaida/m5stack-atoms3r-components@main
