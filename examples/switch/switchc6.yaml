@@ -20,7 +20,7 @@ ota:
     password: "1d25a8a9ad6d2069fd467f15c7795700" # example passwd, you are supposed to generate a new one
 
 external_components:
-  - source: ../../components
+  - source: github://m5stack/esphome-yaml/components
     components: m5stack_switchc6
     refresh: 0s
 

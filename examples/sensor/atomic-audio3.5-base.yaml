@@ -23,11 +23,12 @@ psram:
   speed: 80MHz
 
 external_components:
-  - source: ../../components
+  - source: github://m5stack/esphome-yaml/components@main
     components: [lp5562, es8311]
     refresh: 1d
 
 api:
+  encryption:
 
 ota:
   - platform: esphome

@@ -16,7 +16,7 @@ esp32:
       CONFIG_CAMERA_PSRAM_DMA: "n"
       
 external_components:
-  - source: ../../components
+  - source: github://m5stack/esphome-yaml/components@main
     components: [early_init]
 
 # Configure the camera power pins before SCCB and camera initialization.
@@ -41,6 +41,8 @@ logger:
   level: DEBUG
 
 api:
+  encryption:
+    key: !secret api_key
 ota:
   - platform: esphome
 

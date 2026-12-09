@@ -12,6 +12,7 @@ esp32:
 logger:
 
 api:
+  encryption:
 
 ota:
   - platform: esphome
@@ -26,7 +27,7 @@ wifi:
     password: ""
 
 external_components:
-  - source: ../../components
+  - source: github://m5stack/esphome-yaml/components
     components: [m5unit_encoder]
     refresh: 0s
 

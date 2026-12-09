@@ -11,6 +11,7 @@ esp32:
 logger:
 
 api:
+  encryption:
 
 ota:
   - platform: esphome
@@ -25,7 +26,7 @@ wifi:
     password: "047BAbG8PLK3"
 
 external_components:
-  - source: ../../components
+  - source: github://m5stack/esphome-yaml/components
     components: [sths34pf80]
     refresh: 0s
 

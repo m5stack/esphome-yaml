@@ -13,6 +13,7 @@ logger:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 ota:
   - platform: esphome
@@ -28,7 +29,7 @@ wifi:
     password: "nKhv9b4ENLWJ"
 
 external_components:
-  - source: ../../components
+  - source: github://Jasionf/echo-pyramid-components@main
     components: [unit_acmeasure]
     refresh: 0s
 
