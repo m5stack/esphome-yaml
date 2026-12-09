@@ -34,11 +34,16 @@ ota:
   - platform: esphome
     id: ota_esphome
 
+provisioning:
+  timeout: 15min
+
 wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
   ap:
+
+improv_serial:
+improv_ble:
+  authorizer: none
 
 captive_portal:
 

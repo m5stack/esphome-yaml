@@ -6,6 +6,7 @@ esphome:
   min_version: 2026.11.0
   name: ${name}
   friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
 
 esp32:
   variant: esp32s3
@@ -33,13 +34,16 @@ api:
 ota:
   - platform: esphome
 
+provisioning:
+  timeout: 15min
+
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
   ap:
     ssid: "Atomic-Audio Fallback Hotspot"
-    password: !secret ap_password
 
+improv_serial:
+improv_ble:
+  authorizer: none
 
 logger:
   level: DEBUG

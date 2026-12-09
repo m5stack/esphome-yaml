@@ -2,6 +2,7 @@ esphome:
   min_version: 2026.11.0
   name: timercamera-x
   friendly_name: M5Stack TimerCamera-X
+  name_add_mac_suffix: true
   on_boot: 
     then:
       # read the RTC time once when the system boots
@@ -22,14 +23,17 @@ api:
 ota:
   - platform: esphome
 
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+provisioning:
+  timeout: 15min
 
+wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Timercamera-X Fallback Hotspot"
-    password: !secret ap_password
+
+improv_serial:
+improv_ble:
+  authorizer: none
 
 captive_portal:
 

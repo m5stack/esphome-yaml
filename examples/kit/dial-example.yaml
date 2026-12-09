@@ -2,6 +2,7 @@ esphome:
   min_version: 2026.11.0
   name: m5stack-dial
   friendly_name: M5Stack Dial
+  name_add_mac_suffix: true
   on_boot:
     then:
       - pcf8563.read_time:
@@ -22,12 +23,18 @@ api:
 ota:
   - platform: esphome
 
+provisioning:
+  timeout: 15min
+
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
   ap:
     ssid: "Dial Fallback Hotspot"
-    password: !secret ap_password
+
+improv_serial:
+improv_ble:
+  authorizer: none
+
+captive_portal:
 
 font:
   - file: "gfonts://Roboto"

@@ -2,6 +2,7 @@ esphome:
   min_version: 2026.11.0
   name: unit-cams3-5mp
   friendly_name: M5Stack Unit CamS3 5MP
+  name_add_mac_suffix: true
 
 esp32:
   variant: esp32s3
@@ -23,14 +24,17 @@ api:
 ota:
   - platform: esphome
 
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+provisioning:
+  timeout: 15min
 
+wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Camer Fallback Hotspot"
-    password: !secret ap_password
+
+improv_serial:
+improv_ble:
+  authorizer: none
 
 captive_portal:
 

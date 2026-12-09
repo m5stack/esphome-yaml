@@ -1,6 +1,7 @@
 esphome:
   name: unit-fader
   friendly_name: Unit Fader
+  name_add_mac_suffix: true
   min_version: 2026.11.0
 
 esp32:
@@ -18,12 +19,16 @@ api:
 ota:
   - platform: esphome
 
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+provisioning:
+  timeout: 15min
 
+wifi:
   ap:
     ssid: "Unit-Fader Fallback Hotspot"
+
+improv_serial:
+improv_ble:
+  authorizer: none
 
 captive_portal:
     

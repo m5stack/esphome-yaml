@@ -2,6 +2,7 @@ esphome:
   min_version: 2026.11.0
   name: unit-joystick2
   friendly_name: Unit Joystick2
+  name_add_mac_suffix: true
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -16,13 +17,16 @@ api:
 ota:
   - platform: esphome
 
-wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
+provisioning:
+  timeout: 15min
 
+wifi:
   ap:
     ssid: "Unit-Joystick2 Fallback Hotspot"
-    password: !secret ap_password
+
+improv_serial:
+improv_ble:
+  authorizer: none
 
 captive_portal:
 

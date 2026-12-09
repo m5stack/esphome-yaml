@@ -2,6 +2,7 @@ esphome:
   min_version: 2026.11.0
   name: stamp-addon-cam3660
   friendly_name: Stamp-AddOn Cam3660
+  name_add_mac_suffix: true
   environment_variables:
     IDF_COMPONENT_STORAGE_URL: https://components-file.espressif.cn
 
@@ -42,15 +43,20 @@ logger:
 
 api:
   encryption:
-    key: !secret api_key
 ota:
   - platform: esphome
 
+provisioning:
+  timeout: 15min
+
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
   ap:
     ssid: Stamp-AddOn Cam3660
+
+improv_serial:
+improv_ble:
+  authorizer: none
+
 captive_portal:
 
 i2c:

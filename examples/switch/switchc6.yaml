@@ -2,6 +2,7 @@ esphome:
   min_version: 2026.11.0
   name: switchc6
   friendly_name: M5Stack SwitchC6
+  name_add_mac_suffix: true
 
 esp32:
   variant: esp32
@@ -22,12 +23,16 @@ external_components:
     components: m5stack_switchc6
     refresh: 0s
 
+provisioning:
+  timeout: 15min
+
 wifi:
-  ssid: !secret wifi_ssid
-  password: !secret wifi_password
   ap:
     ssid: "Switch Fallback Hotspot"
-    password: !secret ap_password
+
+improv_serial:
+improv_ble:
+  authorizer: none
 
 captive_portal:
 
