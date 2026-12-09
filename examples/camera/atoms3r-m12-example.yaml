@@ -48,8 +48,12 @@ psram:
 
 i2c:
   - id: BMi270
-    sda: GPIO45
-    scl: GPIO0
+    sda:
+      number: GPIO45 # BMI270/BMM150 I2C SDA
+      ignore_strapping_warning: true
+    scl:
+      number: GPIO0 # BMI270/BMM150 I2C SCL
+      ignore_strapping_warning: true
   - id: camera_i2c
     sda: GPIO12
     scl: GPIO9
@@ -84,7 +88,17 @@ esp32_camera:
     pin: GPIO21
     frequency: 20MHz
   i2c_id: camera_i2c
-  data_pins: [GPIO3, GPIO42, GPIO46, GPIO48, GPIO4, GPIO17, GPIO11, GPIO13]
+  data_pins:
+    - number: GPIO3 # OV3660 camera data Y2
+      ignore_strapping_warning: true
+    - GPIO42
+    - number: GPIO46 # OV3660 camera data Y4
+      ignore_strapping_warning: true
+    - GPIO48
+    - GPIO4
+    - GPIO17
+    - GPIO11
+    - GPIO13
   vsync_pin: GPIO10
   href_pin: GPIO14
   pixel_clock_pin: GPIO40

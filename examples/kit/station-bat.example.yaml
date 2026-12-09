@@ -171,7 +171,9 @@ switch:
   - platform: gpio
     name: "USB Power"
     id: usb_power
-    pin: GPIO12
+    pin:
+      number: GPIO12 # external USB port power switch
+      ignore_strapping_warning: true
 
 font:
   - file: "gfonts://Share Tech Mono"
@@ -197,9 +199,13 @@ display:
     height: 240
     offset_height: 52
     offset_width: 40
-    cs_pin: GPIO5
+    cs_pin:
+      number: GPIO5 # ST7789V display chip select
+      ignore_strapping_warning: true
     dc_pin: GPIO19
-    reset_pin: GPIO15
+    reset_pin:
+      number: GPIO15 # ST7789V display reset
+      ignore_strapping_warning: true
     rotation: 90
     update_interval: 1s
     lambda: |-

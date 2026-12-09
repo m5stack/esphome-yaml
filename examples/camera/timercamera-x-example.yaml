@@ -42,7 +42,9 @@ psram:
 
 i2c:
   - id: bsp_i2c
-    sda: GPIO12
+    sda:
+      number: GPIO12 # BM8563 RTC I2C SDA
+      ignore_strapping_warning: true
     scl: GPIO14
   - id: cam_i2c
     sda: GPIO25
@@ -54,18 +56,31 @@ esp32_camera:
     pin: GPIO27
     frequency: 20MHz
   i2c_id: cam_i2c
-  data_pins: [GPIO32, GPIO35, GPIO34, GPIO5, GPIO39, GPIO18, GPIO36, GPIO19]
+  data_pins:
+    - GPIO32
+    - GPIO35
+    - GPIO34
+    - number: GPIO5 # OV3660 camera data Y5
+      ignore_strapping_warning: true
+    - GPIO39
+    - GPIO18
+    - GPIO36
+    - GPIO19
   vsync_pin: GPIO22
   href_pin: GPIO26
   pixel_clock_pin: GPIO21
-  reset_pin: GPIO15
+  reset_pin:
+    number: GPIO15 # OV3660 camera reset
+    ignore_strapping_warning: true
   resolution: 640x480
   jpeg_quality: 10
 
 output:
   - platform: ledc
     id: blue_led
-    pin: GPIO2
+    pin:
+      number: GPIO2 # blue status LED
+      ignore_strapping_warning: true
 
 switch:
   - platform: gpio

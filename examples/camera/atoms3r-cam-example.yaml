@@ -65,7 +65,17 @@ esp32_camera:
     pin: GPIO21
     frequency: 20MHz
   pixel_clock_pin: GPIO40 # PCLK
-  data_pins: [GPIO3, GPIO42, GPIO46, GPIO48, GPIO4, GPIO17, GPIO11, GPIO13] # Y2-9
+  data_pins:
+    - number: GPIO3 # GC0308 camera data Y2
+      ignore_strapping_warning: true
+    - GPIO42
+    - number: GPIO46 # GC0308 camera data Y4
+      ignore_strapping_warning: true
+    - GPIO48
+    - GPIO4
+    - GPIO17
+    - GPIO11
+    - GPIO13
   max_framerate: 15.0 fps
   resolution: 320x240
   frame_buffer_count: 1

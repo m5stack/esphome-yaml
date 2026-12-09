@@ -52,7 +52,9 @@ spi:
 
 output:
   - platform: ledc
-    pin: GPIO3
+    pin:
+      number: GPIO3 # M5Dial internal buzzer
+      ignore_strapping_warning: true
     id: buzzer
     frequency: 4000Hz
   - platform: ledc

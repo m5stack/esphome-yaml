@@ -75,7 +75,9 @@ esp32_camera:
   href_pin: GPIO17
   pixel_clock_pin: GPIO13
   external_clock:
-    pin: GPIO46
+    pin:
+      number: GPIO46 # OV3660 camera MCLK/XCLK
+      ignore_strapping_warning: true
     frequency: 20MHz
   power_down_pin:
     number: GPIO39
