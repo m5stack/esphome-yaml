@@ -419,15 +419,13 @@ display:
   platform: mipi_spi
   id: vdu
   model: ST7789V
-  transform: 
-    swap_xy: True
-    mirror_x: True
-    mirror_y: False
+  # StamPLC uses a 135x240 ST7789V2 panel with a landscape rotation.
+  rotation: 90
   dimensions:
-    width: 240
+    width: 135
     height: 240
-    offset_width: 42
-    offset_height: 55
+    offset_width: 52
+    offset_height: 40
   dc_pin: GPIO06
   cs_pin: GPIO12
   invert_colors: true

@@ -337,7 +337,7 @@ time:
 
 light:
   - platform: esp32_rmt_led_strip
-    rgb_order: GRB
+    channel_colors: GRB
     pin: GPIO4
     num_leds: 7
     chipset: ws2812

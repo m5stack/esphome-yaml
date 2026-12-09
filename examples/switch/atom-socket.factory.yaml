@@ -28,7 +28,7 @@ captive_portal:
 
 improv_serial:
 
-esp32_improv:
+improv_ble:
   authorizer: none
 
 uart:
