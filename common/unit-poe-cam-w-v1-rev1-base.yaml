@@ -20,6 +20,7 @@ logger:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 ota:
   - platform: esphome

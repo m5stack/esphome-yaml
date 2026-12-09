@@ -92,6 +92,7 @@ psram:
   speed: 80MHz
 
 api:
+  encryption:
 
 ota:
 

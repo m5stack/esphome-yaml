@@ -13,11 +13,9 @@ logger:
 
 api:
   encryption:
-    key: "X7+AfftIYMa/cDqk1pZ9dug7cas7U3/tg5zghRQ1Gow=" # example key, you are supposed to generate a new one
 
 ota:
   - platform: esphome
-    password: "1d25a8a9ad6d2069fd467f15c7795700" # example passwd, you are supposed to generate a new one
 
 external_components:
   - source: github://m5stack/esphome-yaml/components
@@ -29,7 +27,7 @@ wifi:
   password: !secret wifi_password
   ap:
     ssid: "Switch Fallback Hotspot"
-    password: "TVP1qcPH6I64"
+    password: !secret ap_password
 
 captive_portal:
 

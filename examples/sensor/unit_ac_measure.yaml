@@ -14,11 +14,9 @@ logger:
 # Enable Home Assistant API
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: "0446f0d2a9dd6a5c7a2fcea983dfaf39"
 
 wifi:
   ssid: !secret wifi_ssid
@@ -27,7 +25,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Acmeasure Fallback Hotspot"
-    password: "nKhv9b4ENLWJ"
+    password: !secret ap_password
 
 external_components:
   - source: github://Jasionf/echo-pyramid-components@main

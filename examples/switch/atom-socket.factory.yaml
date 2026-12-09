@@ -17,9 +17,13 @@ logger:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 ota:
   - platform: esphome
+
+provisioning:
+  timeout: 15min
 
 wifi:
   ap:

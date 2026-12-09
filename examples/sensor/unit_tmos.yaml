@@ -12,11 +12,9 @@ logger:
 
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: "7251c3c1477c19ec0aecae9b1953e9e7"
 
 wifi:
   ssid: !secret wifi_ssid
@@ -24,7 +22,7 @@ wifi:
 
   ap:
     ssid: "Unit-Tmos Fallback Hotspot"
-    password: "047BAbG8PLK3"
+    password: !secret ap_password
 
 external_components:
   - source: github://m5stack/esphome-yaml/components

@@ -22,10 +22,14 @@ logger:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 ota:
   - platform: esphome
    
+provisioning:
+  timeout: 15min
+
 wifi:
   on_connect:
     - delay: 5s  # Gives time for improv results to be transmitted

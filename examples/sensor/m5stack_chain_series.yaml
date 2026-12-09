@@ -16,11 +16,9 @@ logger:
 
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: ""
 
 wifi:
   ssid: !secret wifi_ssid
@@ -28,7 +26,7 @@ wifi:
 
   ap:
     ssid: "Chain-Dualkey Fallback Hotspot"
-    password: "uC7W4EhRoAZc"
+    password: !secret ap_password
 
 external_components:
   - source: github://m5stack/esphome-yaml/components

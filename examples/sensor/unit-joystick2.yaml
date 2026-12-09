@@ -12,11 +12,9 @@ logger:
 
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: ""
 
 wifi:
   ssid: !secret wifi_ssid
@@ -24,7 +22,7 @@ wifi:
 
   ap:
     ssid: "Unit-Joystick2 Fallback Hotspot"
-    password: "12345678"
+    password: !secret ap_password
 
 captive_portal:
 

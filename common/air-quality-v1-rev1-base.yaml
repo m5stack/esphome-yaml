@@ -35,6 +35,7 @@ logger:
   level: DEBUG
 # Enable Home Assistant API
 api:
+  encryption:
   id: airq_api
 
 

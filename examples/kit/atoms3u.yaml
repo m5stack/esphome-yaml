@@ -28,6 +28,7 @@ wifi:
   ap:
 
 api:
+  encryption:
 
 ota:
   - platform: esphome

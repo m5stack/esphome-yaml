@@ -14,11 +14,9 @@ logger:
 # Enable Home Assistant API
 api:
   encryption:
-    key: "80dgV+9nOEGy3DjakZ/OaWsS/7Cltf0Lt+Sp3YyQ8vc="
 
 ota:
   - platform: esphome
-    password: "cce3ac2f318c38991e77b2de590af21c"
 
 wifi:
   ssid: !secret wifi_ssid
@@ -27,7 +25,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Atoms3R-Cam Fallback Hotspot"
-    password: "cHszEVmg1jad"
+    password: !secret ap_password
 
     
 

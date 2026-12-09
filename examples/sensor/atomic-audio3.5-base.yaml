@@ -29,18 +29,16 @@ external_components:
 
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: ""
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
     ssid: "Atomic-Audio Fallback Hotspot"
-    password: "ZKrf3ezKfWJC"
+    password: !secret ap_password
 
 
 logger:

@@ -14,11 +14,9 @@ logger:
 # Enable Home Assistant API
 api:
   encryption:
-    key: "RyCv6a2fj69bP+gBTnBvLXZHdMoCqdXYMzVjnOBemsY=" # example key, you are supposed to generate a new one
 
 ota:
   - platform: esphome
-    password: "e56f53d257507a81e08d2a47ae778fb2" # example passwd, you are supposed to generate a new one
 
 wifi:
   ssid: !secret wifi_ssid
@@ -27,7 +25,7 @@ wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:
     ssid: "Timercamera-F Fallback Hotspot"
-    password: "0yoh5kis0Q51"
+    password: !secret ap_password
 
 captive_portal:
   

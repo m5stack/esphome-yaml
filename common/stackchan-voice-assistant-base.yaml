@@ -175,6 +175,7 @@ psram:
 
 # Enable Home Assistant API
 api:
+  encryption:
   on_client_connected:
     - script.execute: draw_display
   on_client_disconnected:

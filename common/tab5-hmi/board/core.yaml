@@ -128,6 +128,7 @@ psram:
   speed: 200MHz
 
 api:
+  encryption:
   on_client_connected:
     then:
       - lambda: |-

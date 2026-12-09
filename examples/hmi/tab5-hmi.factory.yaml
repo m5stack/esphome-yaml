@@ -9,6 +9,10 @@ esphome:
     version: 2026.11.0
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/tab5-hmi/tab5-hmi-base.yaml@main
+
+provisioning:
+  timeout: 15min
+
 wifi:
   ap:
 captive_portal:

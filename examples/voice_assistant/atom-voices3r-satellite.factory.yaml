@@ -15,6 +15,9 @@ dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/atom-voices3r-satellite-base.yaml@main
 
 # Standard ESPHome provisioning path for factory/test images.
+provisioning:
+  timeout: 15min
+
 wifi:
   on_connect:
     - delay: 5s

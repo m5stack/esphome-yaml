@@ -9,5 +9,9 @@ esphome:
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/unit-poe-cam-w-v1-rev1-base.yaml@main
 
+provisioning:
+  timeout: 15min
+
+
 # Since only Ethernet was used, no 'improv via serial' or 'improv via ble' was used
 # You can either enable Wi-Fi or Ethernet

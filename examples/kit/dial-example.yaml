@@ -18,18 +18,16 @@ logger:
 
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: "67bc085bb265aa2670370e149ea9ba0e"
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
     ssid: "Dial Fallback Hotspot"
-    password: "ufoNG0eGiUO7"
+    password: !secret ap_password
 
 font:
   - file: "gfonts://Roboto"

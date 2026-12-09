@@ -28,6 +28,9 @@ ota:
 #Enable logging
 logger:
 
+provisioning:
+  timeout: 15min
+
 improv_serial:
 
 improv_ble:
@@ -35,6 +38,7 @@ improv_ble:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 wifi:
   id: wifi_1

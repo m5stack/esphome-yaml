@@ -16,18 +16,16 @@ logger:
 
 api:
   encryption:
-    key: ""
 
 ota:
   - platform: esphome
-    password: ""
 
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
   ap:
     ssid: "Station-Bat Fallback Hotspot"
-    password: "JahANnrx22J3"
+    password: !secret ap_password
 
 external_components:
   - source: github://m5stack/esphome-yaml/components
