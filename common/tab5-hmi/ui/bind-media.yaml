@@ -1,6 +1,7 @@
 # Media-player and Sendspin bindings for Tab5 HMI.
 
 esphome:
+  min_version: 2026.11.0
   includes:
     - ui_helpers.h
 

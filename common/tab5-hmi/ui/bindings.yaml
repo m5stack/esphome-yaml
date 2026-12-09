@@ -5,6 +5,7 @@ substitutions:
   room_humidity_entity: sensor.living_room_humidity
 
 esphome:
+  min_version: 2026.11.0
   includes:
     - ui_helpers.h
 

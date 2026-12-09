@@ -1,4 +1,5 @@
 esphome:
+  min_version: 2026.11.0
   name: powerhub
   friendly_name: M5Stack PowerHub
   name_add_mac_suffix: true
@@ -8,7 +9,7 @@ esphome:
       powerhub.read_time:
   project:
     name: m5stack.powerhub
-    version: 2026.3.0
+    version: 2026.11.0
 
 esp32:
   variant: esp32s3

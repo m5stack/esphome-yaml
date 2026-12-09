@@ -10,9 +10,10 @@ packages:
   m5stack-cores3: !include ../../common/cores3-satellite-base.yaml
 
 esphome:
+  min_version: 2026.11.0
   project:
     name: m5stack.cores3-voice-assistant
-    version: 2026.3.0
+    version: 2026.11.0
 
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/cores3-satellite-base.yaml@main

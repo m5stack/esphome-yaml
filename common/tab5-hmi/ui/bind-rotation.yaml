@@ -195,6 +195,7 @@ interval:
           id(rotation_index_request) = -1;
 
 esphome:
+  min_version: 2026.11.0
   on_boot:
     - priority: 800
       then:

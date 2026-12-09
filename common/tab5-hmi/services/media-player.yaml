@@ -107,6 +107,7 @@ sendspin:
   task_stack_in_psram: true
 
 esphome:
+  min_version: 2026.11.0
   on_boot:
     # After setup, so the media pipeline and the amplifier enable on the IO
     # expander are ready; skipped with headphones in, like the vendor demo.

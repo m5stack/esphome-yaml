@@ -10,6 +10,7 @@ packages:
   m5stack-atoms3r-voice-pyramid: !include ../../common/atoms3r-voice-pyramid-satellite.yaml
 
 esphome:
+  min_version: 2026.11.0
   project:
     name: m5stack.atoms3r-voice-pyramid-satellite
     version: 2026.11.0

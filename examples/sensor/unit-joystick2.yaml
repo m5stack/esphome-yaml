@@ -1,4 +1,5 @@
 esphome:
+  min_version: 2026.11.0
   name: unit-joystick2
   friendly_name: Unit Joystick2
 

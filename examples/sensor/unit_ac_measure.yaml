@@ -1,4 +1,5 @@
 esphome:
+  min_version: 2026.11.0
   name: acmeasure
   friendly_name: acmeasure
 

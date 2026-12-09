@@ -1,6 +1,7 @@
 # Voice-session bindings for the Tab5 HMI assistant sheet.
 
 esphome:
+  min_version: 2026.11.0
   includes:
     - ui_helpers.h
 

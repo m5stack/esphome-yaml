@@ -10,6 +10,7 @@ packages:
   m5stack-cores3: !include ../../common/stackchan-voice-assistant-base.yaml
 
 esphome:
+  min_version: 2026.11.0
   project:
     name: m5stack.stackchan-voice-assistant
     version: 2026.11.0
