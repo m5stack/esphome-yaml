@@ -34,7 +34,7 @@ captive_portal:
 
 # Load the custom Unit Scroll component from this repository.
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: unit_scroll
     refresh: 0s
 

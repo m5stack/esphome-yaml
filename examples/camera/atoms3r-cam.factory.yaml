@@ -40,7 +40,7 @@ improv_ble:
   authorizer: none
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components@main
+  - source: ../../components
     components: [early_init]
 
 captive_portal:

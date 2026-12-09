@@ -14,8 +14,6 @@ logger:
   level: DEBUG
 
 api:
-  encryption:
-    key: !secret api_key
 ota:
   - platform: esphome
 
@@ -26,7 +24,7 @@ wifi:
     ssid: Stamp-AddOn Cam0308
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components@main
+  - source: ../../components
     components: [early_init]
 
 captive_portal:

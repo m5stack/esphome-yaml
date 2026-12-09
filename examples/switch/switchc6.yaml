@@ -20,7 +20,7 @@ ota:
     password: "1d25a8a9ad6d2069fd467f15c7795700" # example passwd, you are supposed to generate a new one
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: m5stack_switchc6
     refresh: 0s
 
@@ -38,7 +38,7 @@ espnow:
   id: espnow1
   auto_add_peer: true
   peers:
-    - XX:XX:XX:XX:XX:XX
+    - AA:BB:CC:DD:EE:FF
   on_broadcast:
     - lambda: |-
         id(sw1).handle_broadcast(data, size);
@@ -48,6 +48,6 @@ switch:
     id: sw1
     name: "SwitchC6 Device 1"
     espnow_id: espnow1
-    mac_address: "XX:XX:XX:XX:XX:XX"
+    mac_address: "AA:BB:CC:DD:EE:FF"
     retry_count: 40
     retry_interval: 300

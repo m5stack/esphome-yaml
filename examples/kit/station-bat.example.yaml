@@ -15,8 +15,6 @@ esp32:
 logger:
 
 api:
-  encryption:
-    key: ""
 
 ota:
   - platform: esphome
@@ -30,7 +28,7 @@ wifi:
     password: "JahANnrx22J3"
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: [m5station_axp192]
     refresh: 0s
 

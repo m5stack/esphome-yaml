@@ -17,8 +17,6 @@ logger:
   level: DEBUG
 
 api:
-  encryption:
-    key: ""
 
 ota:
   - platform: esphome
@@ -30,6 +28,8 @@ wifi:
   ap:
     ssid: "Dial Fallback Hotspot"
     password: "ufoNG0eGiUO7"
+
+captive_portal:
 
 font:
   - file: "gfonts://Roboto"

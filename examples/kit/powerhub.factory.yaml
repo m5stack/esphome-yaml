@@ -62,7 +62,7 @@ uart:
 
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components@main
+  - source: ../../components
     components: powerhub
     refresh: 0s
 

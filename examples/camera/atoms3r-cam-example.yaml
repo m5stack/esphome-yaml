@@ -32,7 +32,7 @@ wifi:
     
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: [early_init]
 
 

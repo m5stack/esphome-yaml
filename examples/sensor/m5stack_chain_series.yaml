@@ -15,8 +15,6 @@ logger:
     sensor: WARN
 
 api:
-  encryption:
-    key: ""
 
 ota:
   - platform: esphome
@@ -31,7 +29,7 @@ wifi:
     password: "uC7W4EhRoAZc"
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: [m5stack_chain_angle,m5stack_chain_encoder,m5stack_chain_tof,m5stack_chain_joystick,m5stack_chain_key]
     refresh: 0s
 

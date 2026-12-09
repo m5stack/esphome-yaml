@@ -30,7 +30,7 @@ wifi:
     password: "vnVdFdBdrZza"
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: unit_step16
     refresh: 0s
 

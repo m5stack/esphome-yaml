@@ -23,13 +23,11 @@ psram:
   speed: 80MHz
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components@main
+  - source: ../../components
     components: [lp5562, es8311]
     refresh: 1d
 
 api:
-  encryption:
-    key: ""
 
 ota:
   - platform: esphome
@@ -67,7 +65,6 @@ script:
     then:
       - component.update: atoms3r_lcd
 
-binary_sensor:
 button:
   - platform: factory_reset
     id: factory_reset_btn

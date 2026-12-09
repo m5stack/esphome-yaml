@@ -11,8 +11,6 @@ esp32:
 logger:
 
 api:
-  encryption:
-    key: ""
 
 ota:
   - platform: esphome
@@ -29,15 +27,15 @@ wifi:
 captive_portal:
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  - source: ../../components
     components: [i2c_joystick_2]
     refresh: 0s
 
 i2c:
-  sda: GPIO21
-  scl: GPIO22
-  scan: true
-  i2c_id: i2c_bus
+  - id: i2c_bus
+    sda: GPIO21
+    scl: GPIO22
+    scan: true
 
 i2c_joystick_2:
   - id: joystick2
