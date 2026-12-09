@@ -40,7 +40,7 @@ jobs:
 
       - name: Build client_payload + dispatch
         if: steps.check.outputs.skip != 'true'
-        uses: actions/github-script@v9
+        uses: actions/github-script@v7
         env:
           OPS_OWNER: m5stack
           OPS_REPO: wecom-github-digest
