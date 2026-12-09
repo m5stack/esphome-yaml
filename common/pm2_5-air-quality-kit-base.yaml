@@ -19,7 +19,6 @@ api:
 
 ota:
   - platform: esphome
-    encryption:
     id: ota_esphome
 
 wifi:

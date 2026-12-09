@@ -24,7 +24,6 @@ api:
 
 ota:
   - platform: esphome
-    encryption:
 
 
 

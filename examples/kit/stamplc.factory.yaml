@@ -23,7 +23,6 @@ esp32:
 # Allow Over-The-Air updates
 ota:
   - platform: esphome
-    encryption:
   - platform: web_server
 
 #Enable logging

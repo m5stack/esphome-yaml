@@ -8,6 +8,9 @@ esphome:
   friendly_name: ${friendly_name}
   min_version: 2026.11.0
   name_add_mac_suffix: true
+  project:
+    name: m5stack.cores3-base-bsp
+    version: 2026.11.0
   on_boot:
     - priority: 600
       then:
@@ -69,7 +72,6 @@ api:
 
 ota:
   - platform: esphome
-    encryption:
     id: ota_esphome
 
 provisioning:

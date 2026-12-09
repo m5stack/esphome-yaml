@@ -148,7 +148,6 @@ api:
 
 ota:
   platform: esphome
-  encryption:
 
 wifi:
   power_save_mode: none

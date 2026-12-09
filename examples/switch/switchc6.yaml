@@ -16,7 +16,6 @@ api:
 
 ota:
   - platform: esphome
-    encryption:
 
 external_components:
   - source: github://m5stack/esphome-yaml/components

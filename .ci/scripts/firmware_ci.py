@@ -45,6 +45,7 @@ CI_SECRETS = """\
 api_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 wifi_ssid: "esphome-ci"
 wifi_password: "esphome-ci-only"
+ap_password: "esphome-ci-ap"
 """
 
 

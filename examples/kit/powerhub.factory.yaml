@@ -47,7 +47,6 @@ api:
 
 ota:
   - platform: esphome
-    encryption:
 
 i2c:
   sda:
