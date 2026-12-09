@@ -38,7 +38,7 @@ espnow:
   id: espnow1
   auto_add_peer: true
   peers:
-    - XX:XX:XX:XX:XX:XX
+    - AA:BB:CC:DD:EE:FF
   on_broadcast:
     - lambda: |-
         id(sw1).handle_broadcast(data, size);
@@ -48,6 +48,6 @@ switch:
     id: sw1
     name: "SwitchC6 Device 1"
     espnow_id: espnow1
-    mac_address: "XX:XX:XX:XX:XX:XX"
+    mac_address: "AA:BB:CC:DD:EE:FF"
     retry_count: 40
     retry_interval: 300

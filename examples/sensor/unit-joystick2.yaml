@@ -34,10 +34,10 @@ external_components:
     refresh: 0s
 
 i2c:
-  sda: GPIO21
-  scl: GPIO22
-  scan: true
-  i2c_id: i2c_bus
+  - id: i2c_bus
+    sda: GPIO21
+    scl: GPIO22
+    scan: true
 
 i2c_joystick_2:
   - id: joystick2

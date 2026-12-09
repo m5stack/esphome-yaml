@@ -412,6 +412,12 @@ lvgl:
                   range_to: 400
                   angle_range: 240
                   rotation: 150
+                  # LVGL 9.6 requires ticks before a tick_style section.
+                  ticks:
+                    width: 1
+                    count: 51
+                    length: 10
+                    color: 0x000000
                   indicators:
                     - line:
                         id: temperature_needle

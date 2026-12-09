@@ -184,7 +184,7 @@ light:
     pin: GPIO21
     num_leds: 2
     chipset: ws2812
-    rgb_order: GRB
+    channel_colors: GRB
     restore_mode: ALWAYS_OFF
 
   - platform: partition
