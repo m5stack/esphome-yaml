@@ -175,6 +175,7 @@ psram:
 
 # Enable Home Assistant API
 api:
+  encryption:
   on_client_connected:
     - script.execute: draw_display
   on_client_disconnected:
@@ -207,6 +208,7 @@ api:
 
 ota:
   - platform: esphome
+    encryption:
     id: ota_esphome
 
 wifi:

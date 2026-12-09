@@ -28,9 +28,11 @@ wifi:
   ap:
 
 api:
+  encryption:
 
 ota:
   - platform: esphome
+    encryption:
 
 captive_portal:
 

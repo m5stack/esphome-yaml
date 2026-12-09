@@ -40,9 +40,11 @@ wifi:
 captive_portal:
 
 api:
+  encryption:
 
 ota:
   - platform: esphome
+    encryption:
 
 i2c:
   sda:

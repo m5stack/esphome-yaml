@@ -65,9 +65,11 @@ psram:
   speed: 80MHz
 
 api:
+  encryption:
 
 ota:
   - platform: esphome
+    encryption:
     id: ota_esphome
 
 wifi:

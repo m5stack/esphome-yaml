@@ -16,11 +16,10 @@ logger:
 
 api:
   encryption:
-    key: "gzefCrXoRGPnL7PdUoznHV7enHW5iSPuRmx5vZ8EJuY=" # example key, you are supposed to generate a new one
 
 ota:
   - platform: esphome
-    password: "11a02f385a1f39ef18d424ef884c85a5" # example passwd, you are supposed to generate a new one
+    encryption:
 
 wifi:
   ssid: !secret wifi_ssid

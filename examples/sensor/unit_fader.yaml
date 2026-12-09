@@ -13,9 +13,11 @@ logger:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 ota:
   - platform: esphome
+    encryption:
 
 wifi:
   ssid: !secret wifi_ssid

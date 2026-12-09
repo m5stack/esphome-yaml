@@ -23,6 +23,7 @@ esp32:
 # Allow Over-The-Air updates
 ota:
   - platform: esphome
+    encryption:
   - platform: web_server
 
 #Enable logging
@@ -35,6 +36,7 @@ improv_ble:
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 wifi:
   id: wifi_1

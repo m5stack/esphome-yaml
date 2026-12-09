@@ -35,11 +35,13 @@ logger:
   level: DEBUG
 # Enable Home Assistant API
 api:
+  encryption:
   id: airq_api
 
 
 ota:
   - platform: esphome
+    encryption:
 
 
 wifi:

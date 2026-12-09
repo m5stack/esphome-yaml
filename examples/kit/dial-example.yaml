@@ -21,7 +21,7 @@ api:
 
 ota:
   - platform: esphome
-    password: "67bc085bb265aa2670370e149ea9ba0e"
+    encryption:
 
 wifi:
   ssid: !secret wifi_ssid

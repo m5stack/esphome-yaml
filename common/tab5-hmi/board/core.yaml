@@ -129,6 +129,7 @@ psram:
   speed: 200MHz
 
 api:
+  encryption:
   on_client_connected:
     then:
       - lambda: |-
@@ -147,6 +148,7 @@ api:
 
 ota:
   platform: esphome
+  encryption:
 
 wifi:
   power_save_mode: none
