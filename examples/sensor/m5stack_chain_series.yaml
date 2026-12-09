@@ -256,7 +256,8 @@ binary_sensor:
   - platform: gpio
     name: "KEY 1"
     pin:
-      number: GPIO0
+      number: GPIO0 # Chain DualKey Key1
+      ignore_strapping_warning: true
       inverted: true
       mode: INPUT_PULLUP
     filters:
