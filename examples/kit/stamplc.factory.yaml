@@ -1,13 +1,13 @@
 esphome:
   name: stamplc
   friendly_name: 'M5Stack STAMPLC'
-  min_version: 2025.8.0
+  min_version: 2026.11.0
   on_boot:
     - then:
         rx8130.read_time:
   project:
     name: m5stack.stamplc
-    version: 2026.3.0
+    version: 2026.11.0
 
 # Import external components...
 external_components:

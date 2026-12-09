@@ -12,7 +12,7 @@ packages:
 esphome:
   project:
     name: m5stack.atoms3r-voice-base-satellite
-    version: 2026.10.0
+    version: 2026.11.0
 
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/atoms3r-voice-base-satellite.yaml@main

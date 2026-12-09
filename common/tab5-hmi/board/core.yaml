@@ -3,7 +3,6 @@
 esphome:
   name: tab5-hmi
   friendly_name: M5Stack Tab5 HMI
-  min_version: 2026.11.0
 
 globals:
   - id: wifi_connected_since

@@ -43,8 +43,8 @@ esphome:
   name_add_mac_suffix: true
   project:
     name: m5stack.atoms3r-voice-base-satellite
-    version: 2026.10.0
-  min_version: 2026.10.0
+    version: 2026.11.0
+  min_version: 2026.11.0
   on_boot:
     priority: 375
     then:

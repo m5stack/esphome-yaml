@@ -4,7 +4,7 @@ packages:
 esphome:
   project:
     name: m5stack.air-quality-pm25-sht30
-    version: 2026.3.0
+    version: 2026.11.0
 
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/pm2_5-air-quality-kit-base.yaml@main

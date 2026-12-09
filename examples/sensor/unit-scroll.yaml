@@ -2,6 +2,7 @@
 # Definition: definitions/boards/m5stack-cores3/manifest.yaml
 
 esphome:
+  min_version: 2026.11.0
   name: unit-scroll
   friendly_name: Unit Scroll
 

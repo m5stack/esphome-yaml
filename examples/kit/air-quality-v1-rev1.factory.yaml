@@ -4,7 +4,7 @@ packages:
 esphome:
   project:
     name: m5stack.air-quality-v1-rev1
-    version: 2026.12.0
+    version: 2026.11.0
 
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/air-quality-v1-rev1-base.yaml@main

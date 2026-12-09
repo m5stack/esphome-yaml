@@ -6,7 +6,7 @@ esphome:
   name_add_mac_suffix: true
   project:
     name: m5stack.tab5-hmi
-    version: 2026.12.0
+    version: 2026.11.0
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/tab5-hmi/tab5-hmi-base.yaml@main
 wifi:

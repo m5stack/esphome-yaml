@@ -7,6 +7,9 @@ substitutions:
   ui_rotation: "0"
   log_level: INFO
 
+esphome:
+  min_version: 2026.11.0
+
 packages:
   - !include board/display/${display_variant}.yaml
   - !include board/backlight.yaml
