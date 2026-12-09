@@ -1,8 +1,9 @@
 ---
 version: 2
 updates:
-  - package-ecosystem: pip
-    directory: "/.ci"
+  # Bumps the pinned ESPHome image (tag and digest) that CI builds with.
+  - package-ecosystem: docker
+    directory: "/.ci/docker"
     schedule:
       interval: daily
       time: "03:17"

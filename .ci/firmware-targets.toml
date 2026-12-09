@@ -1,0 +1,96 @@
+# Firmware built by CI and published to the draft release.
+#
+# config  example YAML to compile (repository-relative)
+# asset   release file prefix: <asset>.factory.bin, <asset>.ota.bin,
+#         <asset>.elf.xz, <asset>.map.xz. Keep it stable once released; users
+#         and update URLs depend on it.
+# title   product name shown in the release notes and manifest
+# build   false keeps a factory config registered without building it; give
+#         the reason in a comment
+#
+# Every examples/**/*.factory.yaml must appear here (CI fails otherwise).
+
+[[firmware]]
+config = "examples/switch/atom-socket.factory.yaml"
+asset = "m5stack-atom-socket"
+title = "Atom Socket"
+
+[[firmware]]
+config = "examples/camera/unit-poe-cam-w-v1-rev1.factory.yaml"
+asset = "m5stack-unit-poe-cam-w-v1.1"
+title = "Unit PoE CAM-W V1.1"
+
+[[firmware]]
+config = "examples/camera/atoms3r-cam.factory.yaml"
+asset = "m5stack-atoms3r-cam"
+title = "AtomS3R-CAM"
+# Not verified on the pinned ESPHome release yet.
+build = false
+
+[[firmware]]
+config = "examples/hmi/tab5-hmi.factory.yaml"
+asset = "m5stack-tab5-hmi"
+title = "Tab5 HMI"
+
+[[firmware]]
+config = "examples/kit/air-quality-v1-rev1.factory.yaml"
+asset = "m5stack-air-quality-kit-v1.1"
+title = "Air Quality Kit V1.1"
+
+[[firmware]]
+config = "examples/kit/pm2_5-air-quality-sht30-kit.factory.yaml"
+asset = "m5stack-pm2.5-air-quality-kit"
+title = "PM2.5 Air Quality Kit (SHT30)"
+# Not verified on the pinned ESPHome release yet.
+build = false
+
+[[firmware]]
+config = "examples/kit/powerhub.factory.yaml"
+asset = "m5stack-powerhub"
+title = "PowerHub"
+# Not verified on the pinned ESPHome release yet.
+build = false
+
+[[firmware]]
+config = "examples/kit/stamplc.factory.yaml"
+asset = "m5stack-stamplc"
+title = "StamPLC"
+# Not verified on the pinned ESPHome release yet.
+build = false
+
+[[firmware]]
+config = "examples/kit/cores3-base-bsp.factory.yaml"
+asset = "m5stack-cores3-bsp"
+title = "CoreS3 BSP"
+
+[[firmware]]
+config = "examples/kit/stackchan-bsp.factory.yaml"
+asset = "m5stack-stackchan-bsp"
+title = "StackChan BSP"
+
+[[firmware]]
+config = "examples/voice_assistant/atom-voices3r-satellite.factory.yaml"
+asset = "m5stack-atom-voices3r-voice-assistant"
+title = "Atom VoiceS3R Voice Assistant"
+
+[[firmware]]
+config = "examples/voice_assistant/atoms3r-voice-base-satellite.factory.yaml"
+asset = "m5stack-atoms3r-voice-base-voice-assistant"
+title = "AtomS3R + Voice Base Voice Assistant"
+
+[[firmware]]
+config = "examples/voice_assistant/atoms3r-voice-pyramid-satellite.factory.yaml"
+asset = "m5stack-atoms3r-voice-pyramid-voice-assistant"
+title = "AtomS3R + Echo Pyramid Voice Assistant"
+
+[[firmware]]
+config = "examples/voice_assistant/cores3.factory.yaml"
+asset = "m5stack-cores3-voice-assistant"
+title = "CoreS3 Voice Assistant"
+# Not verified on the pinned ESPHome release yet.
+build = false
+
+[[firmware]]
+config = "examples/voice_assistant/stackchan-voice-assistant.factory.yaml"
+asset = "m5stack-stackchan-voice-assistant"
+title = "StackChan Voice Assistant"

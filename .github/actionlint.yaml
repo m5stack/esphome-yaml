@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # Self-hosted runners with Docker Engine; see .github/workflows/firmware.yml.
+  labels:
+    - esphome-docker
