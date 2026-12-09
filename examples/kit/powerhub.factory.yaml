@@ -24,6 +24,9 @@ psram:
 logger:
   level: DEBUG
 
+provisioning:
+  timeout: 15min
+
 improv_serial:
 
 improv_ble:

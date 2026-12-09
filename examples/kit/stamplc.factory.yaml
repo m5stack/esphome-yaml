@@ -29,6 +29,9 @@ ota:
 #Enable logging
 logger:
 
+provisioning:
+  timeout: 15min
+
 improv_serial:
 
 improv_ble:

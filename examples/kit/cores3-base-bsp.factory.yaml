@@ -72,6 +72,9 @@ ota:
     encryption:
     id: ota_esphome
 
+provisioning:
+  timeout: 15min
+
 wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails
   ap:

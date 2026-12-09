@@ -23,6 +23,9 @@ ota:
   - platform: esphome
     encryption:
 
+provisioning:
+  timeout: 15min
+
 wifi:
   ap:
 

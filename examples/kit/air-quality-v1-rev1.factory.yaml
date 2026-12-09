@@ -10,6 +10,9 @@ esphome:
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/air-quality-v1-rev1-base.yaml@main
 
+provisioning:
+  timeout: 15min
+
 wifi:
   on_connect:
     - delay: 5s  # Gives time for improv results to be transmitted
