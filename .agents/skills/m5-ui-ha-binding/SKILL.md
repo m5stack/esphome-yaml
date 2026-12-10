@@ -88,7 +88,7 @@ show up in HA a second time. `text_sensor` imports give `x` as `std::string`; `b
   Prefer `format`/`args` to building `std::string` in a lambda.
 - There is no direct widget-to-entity binding in the widget schema; it is always "entity trigger → update
   action".
-- Device entities work the same way (`common/pm2_5-air-quality-kit-base.yaml`: SHT3x `on_value` →
+- Device entities work the same way (`common/pm25-air-quality-kit-base.yaml`: SHT3x `on_value` →
   `lvgl.indicator.update` and `lvgl.label.update`).
 
 ## 4. Widgets that are entities (two way)

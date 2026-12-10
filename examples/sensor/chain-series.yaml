@@ -1,7 +1,7 @@
 esphome:
   min_version: 2026.11.0
-  name: chain-dualkey
-  friendly_name: Chain DualKey
+  name: chain-series
+  friendly_name: Chain Series
   name_add_mac_suffix: true
 
 esp32:
@@ -26,7 +26,7 @@ provisioning:
 
 wifi:
   ap:
-    ssid: "Chain-Dualkey Fallback Hotspot"
+    ssid: "Chain-Series Fallback Hotspot"
 
 improv_serial:
 improv_ble:

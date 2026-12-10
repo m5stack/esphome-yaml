@@ -38,8 +38,8 @@ asset = "m5stack-air-quality-kit-v1.1"
 title = "Air Quality Kit V1.1"
 
 [[firmware]]
-config = "examples/kit/pm2_5-air-quality-sht30-kit.factory.yaml"
-asset = "m5stack-pm2.5-air-quality-kit"
+config = "examples/kit/pm25-air-quality-sht30-kit.factory.yaml"
+asset = "m5stack-pm25-air-quality-kit"
 title = "PM2.5 Air Quality Kit (SHT30)"
 # Not verified on the pinned ESPHome release yet.
 build = false
@@ -69,28 +69,28 @@ asset = "m5stack-stackchan-bsp"
 title = "StackChan BSP"
 
 [[firmware]]
-config = "examples/voice_assistant/atom-voices3r-satellite.factory.yaml"
+config = "examples/voice-assistant/atom-voices3r-satellite.factory.yaml"
 asset = "m5stack-atom-voices3r-voice-assistant"
 title = "Atom VoiceS3R Voice Assistant"
 
 [[firmware]]
-config = "examples/voice_assistant/atoms3r-voice-base-satellite.factory.yaml"
+config = "examples/voice-assistant/atoms3r-voice-base-satellite.factory.yaml"
 asset = "m5stack-atoms3r-voice-base-voice-assistant"
 title = "AtomS3R + Voice Base Voice Assistant"
 
 [[firmware]]
-config = "examples/voice_assistant/atoms3r-voice-pyramid-satellite.factory.yaml"
+config = "examples/voice-assistant/atoms3r-voice-pyramid-satellite.factory.yaml"
 asset = "m5stack-atoms3r-voice-pyramid-voice-assistant"
 title = "AtomS3R + Echo Pyramid Voice Assistant"
 
 [[firmware]]
-config = "examples/voice_assistant/cores3.factory.yaml"
+config = "examples/voice-assistant/cores3.factory.yaml"
 asset = "m5stack-cores3-voice-assistant"
 title = "CoreS3 Voice Assistant"
 # Not verified on the pinned ESPHome release yet.
 build = false
 
 [[firmware]]
-config = "examples/voice_assistant/stackchan-voice-assistant.factory.yaml"
+config = "examples/voice-assistant/stackchan-voice-assistant.factory.yaml"
 asset = "m5stack-stackchan-voice-assistant"
 title = "StackChan Voice Assistant"
