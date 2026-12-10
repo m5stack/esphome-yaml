@@ -10,24 +10,25 @@ packages:
   i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
 external_components:
-  # Units are not upstream yet; m5-dev collects the M5Stack unit components.
-  - source: github://m5stack/esphome@m5-dev
-    components: [dual_kmeter]
+  # Not upstream yet; feat-m5stack-module-dual-kmeter carries only this component, on the
+  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
+  - source: github://parker-int64/esphome@feat-m5stack-module-dual-kmeter
+    components: [m5stack_module_dual_kmeter]
 
 sensor:
-  - platform: dual_kmeter
+  - platform: m5stack_module_dual_kmeter
     i2c_id: i2c_bus
     name: KMeter 1 Temperature
     id: kmeter_1_temp
     channel: KMETER_1
     update_interval: 10s
-  - platform: dual_kmeter
+  - platform: m5stack_module_dual_kmeter
     i2c_id: i2c_bus
     name: KMeter 2 Temperature
     id: kmeter_2_temp
     channel: KMETER_2
     update_interval: 10s
-  - platform: dual_kmeter
+  - platform: m5stack_module_dual_kmeter
     i2c_id: i2c_bus
     name: Internal Temperature
     id: kmeter_internal_temp

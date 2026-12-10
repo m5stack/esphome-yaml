@@ -79,8 +79,6 @@ title = "M5Stack Module13.2 Dual Kmeter"
 [[example]]
 config = "examples/sensor/unit-ac-measure.yaml"
 title = "Unit ACMeasure"
-# compile fails on ESPHome 2026.11.0: ../src/esphome/core/entity_includes.h:21:10: fatal error: esphome/components/sensor/sensor.h: No such file or directory.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-encoder.yaml"
@@ -93,20 +91,14 @@ title = "Unit Fader"
 [[example]]
 config = "examples/sensor/unit-joystick2.yaml"
 title = "Unit Joystick2"
-# config fails on ESPHome 2026.11.0: Component sensor.m5_unit_i2c_joystick_2 requires component i2c_joystick_2.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-scroll.yaml"
 title = "Unit Scroll"
-# config fails on ESPHome 2026.11.0: Component sensor.m5_unit_scroll requires component unit_scroll.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-step16.yaml"
 title = "M5Stack Unit 16 Step"
-# config fails on ESPHome 2026.11.0: Component sensor.m5_unit_step16 requires component unit_step16.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-tmos.yaml"

@@ -10,18 +10,19 @@ packages:
   i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
 external_components:
-  # Units are not upstream yet; m5-dev collects the M5Stack unit components.
-  - source: github://m5stack/esphome@m5-dev
-    components: [m5_unit_i2c_joystick_2]
+  # Not upstream yet; feat-m5stack-unit-joystick2 carries only this component, on the
+  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
+  - source: github://parker-int64/esphome@feat-m5stack-unit-joystick2
+    components: [m5stack_unit_joystick2]
 
-m5_unit_i2c_joystick_2:
+m5stack_unit_joystick2:
   - id: joystick2
     i2c_id: i2c_bus
 
 sensor:
-  - platform: m5_unit_i2c_joystick_2
+  - platform: m5stack_unit_joystick2
     id: joystick2_x
-    i2c_joystick_2_id: joystick2
+    m5stack_unit_joystick2_id: joystick2
     name: Joystick2 X
     axis: X
     mode: OFFSET_12BIT
@@ -29,9 +30,9 @@ sensor:
     filters:
       - delta: 3.0
 
-  - platform: m5_unit_i2c_joystick_2
+  - platform: m5stack_unit_joystick2
     id: joystick2_y
-    i2c_joystick_2_id: joystick2
+    m5stack_unit_joystick2_id: joystick2
     name: Joystick2 Y
     axis: Y
     mode: OFFSET_12BIT
@@ -40,22 +41,22 @@ sensor:
       - delta: 3.0
 
 binary_sensor:
-  - platform: m5_unit_i2c_joystick_2
+  - platform: m5stack_unit_joystick2
     id: joystick2_button
-    i2c_joystick_2_id: joystick2
+    m5stack_unit_joystick2_id: joystick2
     name: Joystick2 Button
 
 output:
-  - platform: m5_unit_i2c_joystick_2
-    i2c_joystick_2_id: joystick2
+  - platform: m5stack_unit_joystick2
+    m5stack_unit_joystick2_id: joystick2
     channel: CHANNEL_R
     id: red_output
-  - platform: m5_unit_i2c_joystick_2
-    i2c_joystick_2_id: joystick2
+  - platform: m5stack_unit_joystick2
+    m5stack_unit_joystick2_id: joystick2
     channel: CHANNEL_G
     id: green_output
-  - platform: m5_unit_i2c_joystick_2
-    i2c_joystick_2_id: joystick2
+  - platform: m5stack_unit_joystick2
+    m5stack_unit_joystick2_id: joystick2
     channel: CHANNEL_B
     id: blue_output
 
