@@ -7,9 +7,7 @@
 #
 # Every tracked examples/**/*.yaml that is not a *.factory.yaml must appear
 # here (CI fails otherwise).
-# Units and Modules without their own MCU are compile tests on a dummy host
-# from common/hosts/. Units with an on-board ESP32 (Unit CamS3, Unit PoE CAM)
-# are real devices and keep a full device config.
+# Unit and Module tests include a dummy host from common/hosts/.
 
 [[example]]
 config = "examples/camera/atoms3r-cam-example.yaml"
