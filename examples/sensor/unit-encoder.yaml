@@ -1,81 +1,57 @@
-esphome:
-  min_version: 2026.11.0
-  name: unit-encoder
-  friendly_name: Unit Encoder
-  name_add_mac_suffix: true
+# M5Stack Unit Encoder: https://docs.m5stack.com/en/unit/Encoder
+# Compile test on a dummy host; this is not flashable firmware.
 
-
-esp32:
-  variant: esp32
-  framework:
-    type: esp-idf
-
-logger:
-
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-  ap:
-    ssid: "Unit-Encoder Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-idf.yaml
+    vars:
+      name: unit-encoder
+      friendly_name: Unit Encoder
+  i2c: !include ../../common/hosts/i2c/esp32-idf.yaml
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
-    components: [m5unit_encoder]
-    refresh: 0s
-
-i2c:
-  sda: GPIO26
-  scl: GPIO32
-  scan: true
+  # Units are not upstream yet; m5-dev collects the M5Stack unit components.
+  - source: github://m5stack/esphome@m5-dev
+    components: [m5_unit_encoder]
 
 sensor:
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     id: unit_encoder_1
-    name: "Encoder Value"
+    name: Encoder Value
+    i2c_id: i2c_bus
 
 binary_sensor:
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
-    name: "Encoder Button"
+    name: Encoder Button
 
 output:
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
     led_index: 0
     channel: red
     id: led0_red
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
     led_index: 0
     channel: green
     id: led0_green
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
     led_index: 0
     channel: blue
     id: led0_blue
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
     led_index: 1
     channel: red
     id: led1_red
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
     led_index: 1
     channel: green
     id: led1_green
-  - platform: m5unit_encoder
+  - platform: m5_unit_encoder
     m5unit_encoder_id: unit_encoder_1
     led_index: 1
     channel: blue
@@ -83,14 +59,12 @@ output:
 
 light:
   - platform: rgb
-    name: "LED 0"
+    name: LED 0
     red: led0_red
     green: led0_green
     blue: led0_blue
   - platform: rgb
-    name: "LED 1"
+    name: LED 1
     red: led1_red
     green: led1_green
     blue: led1_blue
-
-captive_portal:

@@ -1,41 +1,17 @@
-esphome:
-  name: unit-fader
-  friendly_name: Unit Fader
-  name_add_mac_suffix: true
-  min_version: 2026.11.0
+# M5Stack Unit Fader: https://docs.m5stack.com/en/unit/Fader
+# Compile test on a dummy host; this is not flashable firmware.
 
-esp32:
-  board: esp32-s3-devkitc-1
-  framework:
-    type: esp-idf
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-fader
+      friendly_name: Unit Fader
 
-# Enable logging
-logger:
-
-# Enable Home Assistant API
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-  ap:
-    ssid: "Unit-Fader Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
-
-captive_portal:
-    
 sensor:
   - platform: adc
     pin: GPIO1
-    name: "Fader ADC"
+    name: Fader ADC
     id: fader_adc
     update_interval: 100ms
     attenuation: 12db
@@ -48,6 +24,6 @@ light:
     channel_colors: GRB
     pin: GPIO2
     num_leds: 14
-    name: "Fader LED Strip"
+    name: Fader LED Strip
     id: led_strip
     chipset: ws2812
