@@ -19,6 +19,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TARGETS_FILE = REPO_ROOT / ".ci/firmware-targets.toml"
+COMPILE_TARGETS_FILE = REPO_ROOT / ".ci/compile-targets.toml"
 DOCKERFILE = REPO_ROOT / ".ci/docker/Dockerfile"
 
 RELEVANT_PREFIXES = (
@@ -31,6 +32,13 @@ RELEVANT_PREFIXES = (
     "img/",
     "micro_wake_word/",
     "sound/",
+)
+
+COMPILE_INFRA_PATHS = (
+    ".ci/compile-targets.toml",
+    ".ci/scripts/",
+    ".ci/docker/",
+    ".github/workflows/firmware.yml",
 )
 
 ASSET_RE = re.compile(r"[a-z0-9][a-z0-9._-]*[a-z0-9]")
@@ -127,10 +135,63 @@ def load_targets() -> list[dict]:
     return targets
 
 
-def fallback_asset(config: str) -> str:
-    """Asset name for a manually requested config that is not in the table."""
+def load_example_targets(path: Path = COMPILE_TARGETS_FILE) -> list[dict]:
+    """Read and validate .ci/compile-targets.toml."""
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    entries = data.get("example", [])
+    errors: list[str] = []
+    targets: list[dict] = []
+    seen_configs: set[str] = set()
+
+    for index, entry in enumerate(entries, 1):
+        unknown = set(entry) - {"config", "title", "build"}
+        if unknown:
+            errors.append(f"entry {index}: unknown keys {sorted(unknown)}")
+        config = entry.get("config", "")
+        title = entry.get("title", "")
+        build = entry.get("build", True)
+        if not config or not title:
+            errors.append(f"entry {index}: config and title are required")
+            continue
+        config = repo_yaml(config, label=f"entry {index} config")
+        if re.search(r"\.factory\.ya?ml$", config):
+            errors.append(f"{config}: factory configs belong in {TARGETS_FILE.name}")
+        if not isinstance(build, bool):
+            errors.append(f"{config}: build must be true or false")
+        if config in seen_configs:
+            errors.append(f"{config}: listed twice")
+        seen_configs.add(config)
+        targets.append({"config": config, "title": title, "build": build})
+
+    example_configs = {
+        example_path
+        for example_path in git("ls-files", "-z", "--", "examples").split("\0")
+        if re.search(r"\.ya?ml$", example_path)
+        and not re.search(r"\.factory\.ya?ml$", example_path)
+        and not Path(example_path).name.startswith("secrets.")
+    }
+    for missing in sorted(example_configs - seen_configs):
+        errors.append(f"{missing}: example config is not listed in {path.name}")
+
+    if errors:
+        try:
+            display_path = path.resolve().relative_to(REPO_ROOT)
+        except ValueError:
+            display_path = path
+        raise SystemExit(f"Invalid {display_path}:\n  " + "\n  ".join(errors))
+    return targets
+
+
+def fallback_asset(config: str, *, prefix: str = "adhoc") -> str:
+    """Asset name for a config that is not in a target table."""
     stem = re.sub(r"\.(factory\.)?ya?ml$", "", Path(config).name).lower()
-    return "adhoc-" + (re.sub(r"[^a-z0-9._-]+", "-", stem).strip(".-_") or "config")
+    slug = re.sub(r"[^a-z0-9._-]+", "-", stem).strip(".-_") or "config"
+    return f"{prefix}-{slug}"
+
+
+def example_asset(config: str) -> str:
+    """Stable asset-like name used by the shared log collection step."""
+    return fallback_asset(config, prefix="example")
 
 
 def has_firmware_changes(base: str, head: str) -> bool:
@@ -144,7 +205,8 @@ def matrix_id(config: str) -> str:
 
 
 def discover(args: argparse.Namespace) -> None:
-    targets = load_targets()
+    target_set = args.target_set
+    targets = load_targets() if target_set == "firmware" else load_example_targets()
     image, version = esphome_image()
     by_config = {target["config"]: target for target in targets}
 
@@ -154,14 +216,48 @@ def discover(args: argparse.Namespace) -> None:
             if not value.strip():
                 continue
             config = repo_yaml(value.strip(), label="Requested config")
+            fallback_asset_name = (
+                fallback_asset(config)
+                if target_set == "firmware"
+                else example_asset(config)
+            )
             selected.append(
                 by_config.get(config)
-                or {"config": config, "asset": fallback_asset(config), "title": config}
+                or {
+                    "config": config,
+                    "asset": fallback_asset_name,
+                    "title": config,
+                    "build": True,
+                }
             )
-    elif args.changed_from and args.changed_to and not has_firmware_changes(
-        args.changed_from, args.changed_to
-    ):
-        selected = []
+    elif args.changed_from and args.changed_to:
+        changed = set(
+            git(
+                "diff",
+                "--name-only",
+                "--diff-filter=ACMRTUXBD",
+                args.changed_from,
+                args.changed_to,
+            ).splitlines()
+        )
+        if target_set == "examples":
+            full_set_changed = any(
+                changed_path == prefix or changed_path.startswith(prefix)
+                for changed_path in changed
+                for prefix in COMPILE_INFRA_PATHS
+            )
+            if full_set_changed:
+                selected = [target for target in targets if target["build"]]
+            else:
+                selected = [
+                    target
+                    for target in targets
+                    if target["build"] and target["config"] in changed
+                ]
+        elif not has_firmware_changes(args.changed_from, args.changed_to):
+            selected = []
+        else:
+            selected = [target for target in targets if target["build"]]
     else:
         selected = [target for target in targets if target["build"]]
 
@@ -170,7 +266,7 @@ def discover(args: argparse.Namespace) -> None:
         {
             "path": t["config"],
             "id": matrix_id(t["config"]),
-            "asset": t["asset"],
+            "asset": t.get("asset") or example_asset(t["config"]),
             "title": t["title"],
         }
         for t in selected
@@ -178,19 +274,21 @@ def discover(args: argparse.Namespace) -> None:
     # GitHub rejects a dynamically generated matrix with no entries.
     matrix = {"include": include or [{"path": "", "id": "skip", "asset": "", "title": ""}]}
 
+    prefix = "" if target_set == "firmware" else "examples_"
     payload = {
-        "matrix": json.dumps(matrix, separators=(",", ":")),
-        "count": str(len(include)),
-        "image": image,
-        "version": version,
+        f"{prefix}matrix": json.dumps(matrix, separators=(",", ":")),
+        f"{prefix}count": str(len(include)),
     }
+    if target_set == "firmware":
+        payload.update({"image": image, "version": version})
     if args.github_output:
         with Path(args.github_output).open("a", encoding="utf-8") as output:
             for key, value in payload.items():
                 output.write(f"{key}={value}\n")
 
+    noun = "firmware" if target_set == "firmware" else "example compilation"
     print(f"ESPHome {version}: {image}")
-    print(f"Discovered {len(include)} firmware configuration(s).")
+    print(f"Discovered {len(include)} {noun} configuration(s).")
     for item in include:
         print(f"  {item['path']} -> {item['asset']}")
 
@@ -298,6 +396,12 @@ def parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     discover_parser = subparsers.add_parser("discover")
+    discover_parser.add_argument(
+        "--set",
+        dest="target_set",
+        choices=("firmware", "examples"),
+        default="firmware",
+    )
     discover_parser.add_argument("--requested", default="")
     discover_parser.add_argument("--changed-from", default="")
     discover_parser.add_argument("--changed-to", default="")
