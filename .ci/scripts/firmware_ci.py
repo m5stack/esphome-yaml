@@ -216,6 +216,11 @@ def discover(args: argparse.Namespace) -> None:
             if not value.strip():
                 continue
             config = repo_yaml(value.strip(), label="Requested config")
+            # Each requested path runs in exactly one job set: factory configs
+            # in the firmware build, every other example in the compile check.
+            is_factory = bool(re.search(r"\.factory\.ya?ml$", config))
+            if is_factory != (target_set == "firmware"):
+                continue
             fallback_asset_name = (
                 fallback_asset(config)
                 if target_set == "firmware"
