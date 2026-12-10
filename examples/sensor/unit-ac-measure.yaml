@@ -1,7 +1,7 @@
 esphome:
   min_version: 2026.11.0
-  name: acmeasure
-  friendly_name: acmeasure
+  name: unit-ac-measure
+  friendly_name: Unit ACMeasure
   name_add_mac_suffix: true
 
 esp32:
