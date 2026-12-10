@@ -11,8 +11,8 @@ packages:
 
 external_components:
   # Not upstream yet; feat-m5stack-unit-joystick2 carries only this component, on the
-  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
-  - source: github://parker-int64/esphome@feat-m5stack-unit-joystick2
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-joystick2
     components: [m5stack_unit_joystick2]
 
 m5stack_unit_joystick2:

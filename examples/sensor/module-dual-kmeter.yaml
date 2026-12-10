@@ -11,8 +11,8 @@ packages:
 
 external_components:
   # Not upstream yet; feat-m5stack-module-dual-kmeter carries only this component, on the
-  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
-  - source: github://parker-int64/esphome@feat-m5stack-module-dual-kmeter
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-module-dual-kmeter
     components: [m5stack_module_dual_kmeter]
 
 sensor:
