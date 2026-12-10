@@ -1,0 +1,5 @@
+# Grove port A on AtomS3 and CoreS3.
+i2c:
+  id: i2c_bus
+  sda: GPIO2
+  scl: GPIO1
