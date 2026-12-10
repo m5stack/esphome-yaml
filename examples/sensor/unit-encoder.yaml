@@ -10,49 +10,54 @@ packages:
   i2c: !include ../../common/hosts/i2c/esp32-idf.yaml
 
 external_components:
-  # Units are not upstream yet; m5-dev collects the M5Stack unit components.
-  - source: github://m5stack/esphome@m5-dev
-    components: [m5_unit_encoder]
+  # Not upstream yet; feat-m5stack-unit-encoder carries only this component, on the
+  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
+  - source: github://parker-int64/esphome@feat-m5stack-unit-encoder
+    components: [m5stack_unit_encoder]
+
+m5stack_unit_encoder:
+  id: unit_encoder_1
+  i2c_id: i2c_bus
 
 sensor:
-  - platform: m5_unit_encoder
-    id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     name: Encoder Value
-    i2c_id: i2c_bus
+    update_interval: 100ms
 
 binary_sensor:
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     name: Encoder Button
 
 output:
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     led_index: 0
     channel: red
     id: led0_red
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     led_index: 0
     channel: green
     id: led0_green
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     led_index: 0
     channel: blue
     id: led0_blue
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     led_index: 1
     channel: red
     id: led1_red
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     led_index: 1
     channel: green
     id: led1_green
-  - platform: m5_unit_encoder
-    m5unit_encoder_id: unit_encoder_1
+  - platform: m5stack_unit_encoder
+    m5stack_unit_encoder_id: unit_encoder_1
     led_index: 1
     channel: blue
     id: led1_blue

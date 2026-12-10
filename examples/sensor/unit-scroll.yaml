@@ -10,11 +10,12 @@ packages:
   i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
 external_components:
-  # Units are not upstream yet; m5-dev collects the M5Stack unit components.
-  - source: github://m5stack/esphome@m5-dev
-    components: [m5_unit_scroll]
+  # Not upstream yet; feat-m5stack-unit-scroll carries only this component, on the
+  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
+  - source: github://parker-int64/esphome@feat-m5stack-unit-scroll
+    components: [m5stack_unit_scroll]
 
-m5_unit_scroll:
+m5stack_unit_scroll:
   id: my_scroll
   i2c_id: i2c_bus
   address: 0x40
@@ -37,7 +38,10 @@ interval:
           static uint16_t last_value = 0;
           static bool has_last_value = false;
 
-          bool button = id(my_scroll).get_button_state();
+          bool button = false;
+          uint16_t value = 0;
+          if (!id(my_scroll).read_button_state(&button) || !id(my_scroll).read_value(&value))
+            return;
           bool led_toggled = false;
           if (button && !last_button) {
             id(scroll_led_enabled) = !id(scroll_led_enabled);
@@ -50,8 +54,6 @@ interval:
           }
           last_button = button;
 
-          uint16_t value = id(my_scroll).get_value();
-          id(scroll_encoder_value).publish_state(value);
           bool value_changed = !has_last_value || value != last_value;
 
           uint8_t position = static_cast<uint8_t>(value & 0xFF);
@@ -87,23 +89,24 @@ interval:
           }
 
 sensor:
-  - platform: m5_unit_scroll
-    unit_scroll_id: my_scroll
+  - platform: m5stack_unit_scroll
+    m5stack_unit_scroll_id: my_scroll
     id: scroll_encoder_value
     name: Encoder Value
+    update_interval: 100ms
 
 output:
-  - platform: m5_unit_scroll
+  - platform: m5stack_unit_scroll
     id: scroll_rgb_red_output
-    unit_scroll_id: my_scroll
+    m5stack_unit_scroll_id: my_scroll
     channel: rgb_red
-  - platform: m5_unit_scroll
+  - platform: m5stack_unit_scroll
     id: scroll_rgb_green_output
-    unit_scroll_id: my_scroll
+    m5stack_unit_scroll_id: my_scroll
     channel: rgb_green
-  - platform: m5_unit_scroll
+  - platform: m5stack_unit_scroll
     id: scroll_rgb_blue_output
-    unit_scroll_id: my_scroll
+    m5stack_unit_scroll_id: my_scroll
     channel: rgb_blue
 
 light:

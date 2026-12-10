@@ -10,11 +10,12 @@ packages:
   i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
 external_components:
-  # Units are not upstream yet; m5-dev collects the M5Stack unit components.
-  - source: github://m5stack/esphome@m5-dev
-    components: [m5_unit_acmeasure]
+  # Not upstream yet; feat-m5stack-unit-acmeasure carries only this component, on the
+  # ESPHome release CI pins. WIP on the personal fork until merged upstream.
+  - source: github://parker-int64/esphome@feat-m5stack-unit-acmeasure
+    components: [m5stack_unit_acmeasure]
 
-m5_unit_acmeasure:
+m5stack_unit_acmeasure:
   id: acmeasure1
   i2c_id: i2c_bus
   address: 0x42
