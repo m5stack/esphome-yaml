@@ -21,11 +21,34 @@ asset = "m5stack-unit-poe-cam-w-v1.1"
 title = "Unit PoE CAM-W V1.1"
 
 [[firmware]]
+config = "examples/camera/timer-camera.factory.yaml"
+asset = "m5stack-timer-camera"
+title = "M5Stack TimerCamera"
+
+[[firmware]]
+config = "examples/camera/unit-cams3-5mp.factory.yaml"
+asset = "m5stack-unit-cams3-5mp"
+title = "Unit CamS3 5MP"
+
+[[firmware]]
+config = "examples/camera/atoms3r-m12.factory.yaml"
+asset = "m5stack-atoms3r-m12"
+title = "M5Stack AtomS3R M12"
+
+[[firmware]]
+config = "examples/camera/stamp-addon-cam0308.factory.yaml"
+asset = "m5stack-stamp-addon-cam0308"
+title = "Stamp-AddOn Cam0308"
+
+[[firmware]]
+config = "examples/camera/stamp-addon-cam3660.factory.yaml"
+asset = "m5stack-stamp-addon-cam3660"
+title = "Stamp-AddOn Cam3660"
+
+[[firmware]]
 config = "examples/camera/atoms3r-cam.factory.yaml"
 asset = "m5stack-atoms3r-cam"
 title = "AtomS3R-CAM"
-# Not verified on the pinned ESPHome release yet.
-build = false
 
 [[firmware]]
 config = "examples/hmi/tab5-hmi.factory.yaml"

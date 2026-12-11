@@ -1,0 +1,104 @@
+# Stamp-AddOn Cam0308/Cam3660 are designed for the Stamp-S3Bat:
+# ESP32-S3-PICO-1-N8R8, 8 MB quad flash and 8 MB octal PSRAM.
+packages:
+  diagnostics: !include cameras/wifi-s3-diagnostics.yaml
+
+esphome:
+  min_version: 2026.11.0
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  on_boot:
+    # esp32_camera::setup() is DATA (600). Apply the HA defaults after it and
+    # before Wi-Fi/API startup.
+    - priority: 550
+      then:
+        - script.execute: cam_apply
+
+esp32:
+  variant: esp32s3
+  flash_size: 8MB
+  flash_frequency: 80MHz
+  flash_mode: qio
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # Keep the sensor task on core 1 with the ESPHome loop; Wi-Fi stays on core 0.
+      CONFIG_CAMERA_CORE1: "y"
+      # PSRAM-backed camera frames benefit from the larger data cache and lines.
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+      # Let Wi-Fi/lwIP use PSRAM when a running stream fragments internal RAM.
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+wifi:
+  # Camera streams are latency-sensitive; this board is not using deep sleep.
+  power_save_mode: none
+  ap:
+
+network:
+  # The lwIP default can fill after a few camera chunks and stall the API loop.
+  tcp_send_buffer: 32768
+
+captive_portal:
+
+# The add-on schematic wires SCL/SDA directly to the sensor SCCB pins. The
+# camera driver uses this bus before probing for GC0308 or OV3660.
+i2c:
+  - id: cam_i2c
+    sda: GPIO48
+    scl: GPIO47
+    frequency: 100kHz
+
+# Add-on B2B connector pin map from the M5Stack Cam0308 schematic and the
+# identical Cam3660 pin-map table. The 3.3 V pin feeds the sensor directly;
+# there is no separate camera-rail switch.
+esp32_camera:
+  id: cam
+  name: ${camera_name}
+  i2c_id: cam_i2c
+  data_pins:
+    - GPIO21
+    - GPIO18
+    - GPIO16
+    - GPIO15
+    - GPIO14
+    - GPIO12
+    - GPIO38
+    - GPIO40
+  vsync_pin: GPIO42
+  href_pin: GPIO17
+  pixel_clock_pin: GPIO13
+  external_clock:
+    pin:
+      # GPIO46 is the sensor MCLK by hardware definition, despite being a
+      # strapping pin.
+      number: GPIO46
+      ignore_strapping_warning: true
+    frequency: 20MHz
+  # esp32-camera drives PWDN high for 10 ms, then low, and pulses RESET low
+  # for 10 ms before SCCB probing.
+  power_down_pin: GPIO39
+  reset_pin: GPIO41
+  resolution: ${cam_frame_width}x${cam_frame_height}
+  pixel_format: ${cam_pixel_format}
+  jpeg_quality: ${cam_jpeg_quality}
+  max_framerate: ${cam_max_fps} fps
+  idle_framerate: ${cam_idle_fps} fps
+  frame_buffer_count: 1
+  frame_buffer_location: PSRAM
+  vertical_flip: ${cam_vertical_flip}
+  horizontal_mirror: ${cam_horizontal_mirror}

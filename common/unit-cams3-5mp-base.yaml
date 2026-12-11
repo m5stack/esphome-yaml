@@ -1,0 +1,468 @@
+substitutions:
+  device_name: unit-cams3-5mp
+  friendly_name: M5Stack Unit CamS3 5MP
+  # Build-time frame size. The sensor only downscales from here at runtime and
+  # the JPEG frame buffer is sized from cam_jpeg_recv_bytes below, so keep the
+  # two values in sync by editing them here rather than in esp32_camera:.
+  cam_frame_width: 1920
+  cam_frame_height: 1080
+  # One JPEG frame buffer, in bytes, for every frame size. The default is
+  # width * height / 5 per size, which would overrun as soon as a larger size is
+  # picked at runtime; 2592*1944/5 = 1007769 B covers the sensor's 5 MP mode.
+  cam_jpeg_recv_bytes: "1048576"
+  # ESPHome's hand-off caps, not the sensor rate. The delivered rate is the
+  # DEBUG log line "Received N images in last 60s".
+  cam_max_fps: "20"
+  cam_idle_fps: "0.1"
+
+packages:
+  diagnostics: !include cameras/wifi-s3-diagnostics.yaml
+
+esphome:
+  min_version: 2026.11.0
+  on_boot:
+    # after esp32_camera::setup() (DATA = 600) so the entities drive the sensor;
+    # the PY260 drops register writes for about 100 ms after camera init.
+    priority: 200
+    then:
+      - delay: 250ms
+      - script.execute: cam_apply
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  flash_mode: qio
+  framework:
+    type: esp-idf
+    advanced:
+      # Only the generic flash driver is linked; the vendor tables cost IRAM plus a
+      # DRAM table each and none of them is used on this module.
+      flash_chip: generic
+    sdkconfig_options:
+      # CAMERA_CORE1 pins the camera driver task to core 1. ESPHome's loopTask
+      # is also pinned there; Wi-Fi runs on core 0.
+      CONFIG_CAMERA_CORE1: "y"
+      # 64 KB data cache with 64 byte lines: fewer cache misses for the DMA
+      # writes into PSRAM.
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+      # Let lwIP/WiFi hand out PSRAM when DRAM is fragmented by a running stream.
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"
+      # Fixed 1 MB frame buffer instead of width * height / 5, see the
+      # cam_jpeg_recv_bytes substitution.
+      CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE_AUTO: "n"
+      CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE_CUSTOM: "y"
+      CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE: "${cam_jpeg_recv_bytes}"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+# Enable logging
+logger:
+  level: DEBUG
+
+# Enable Home Assistant API
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+wifi:
+  # Keep the API stream out of light-sleep latency; this board is USB-powered.
+  power_save_mode: none
+  # Enable fallback hotspot (captive portal) in case wifi connection fails
+  ap:
+
+network:
+  # The 5760 B default fills after four 1390-byte camera chunks and stalls the
+  # API loop.
+  tcp_send_buffer: 32768
+
+captive_portal:
+
+# Time
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time_sync:
+      - lambda: |-
+          ESP_LOGI("time", "clock synced from Home Assistant: %s",
+                   id(ha_time).now().strftime("%Y-%m-%d %H:%M:%S").c_str());
+
+# Schematic: D1 (Blue 0603) sits between +3V and R7 1K, and R7 goes to the
+# module pin 22 = IO14 (no other net on that pin). The pin sinks the current, so
+# the LED is on when GPIO14 is LOW. Shown as a light instead of a switch so the
+# camera power can drive it as an indicator and HA still has a light entity.
+output:
+  - platform: gpio
+    id: status_led_output
+    pin:
+      number: GPIO14
+      inverted: true
+
+light:
+  - platform: binary
+    id: status_led
+    name: "Active LED"
+    output: status_led_output
+    restore_mode: ALWAYS_ON
+
+# On ESPHome 2026.11.0 the framebuffer task and component queues hold driver
+# frame pointers with no stop handshake, so esp_camera_deinit() is a
+# use-after-free (the earlier LoadProhibited in
+# APIConnection::try_send_camera_image_). An image already being sent still
+# finishes because its buffer is never freed. A true power-off needs a
+# component-level stop (ESPHome dev has the restart state machine from PR
+# #22685) plus esp32-camera >= 2.2.0, which stops the S3 XCLK on deinit. PWDN is
+# tied to GND on this board, so no rail can be switched off.
+switch:
+  - platform: template
+    id: cam_power
+    name: "Camera Streaming"
+    icon: mdi:video
+    optimistic: true
+    restore_state: none
+    initial_state: ON
+    turn_on_action:
+      - lambda: |-
+          if (id(cam_streaming)) return;
+          id(cam_streaming) = true;
+          // Same conversion as esp32_camera codegen: idle 0 fps disables idle captures.
+          constexpr float idle_fps = ${cam_idle_fps};
+          id(cam).set_max_update_interval(
+              static_cast<uint32_t>(1000.0f / ${cam_max_fps}));
+          id(cam).set_idle_update_interval(
+              idle_fps > 0 ? static_cast<uint32_t>(1000.0f / idle_fps) : 0);
+          ESP_LOGI("cam_ctl", "camera streaming");
+      - script.execute: cam_apply
+      - light.turn_on: status_led
+    turn_off_action:
+      - lambda: |-
+          if (!id(cam_streaming)) return;
+          id(cam_streaming) = false;
+          id(cam).set_idle_update_interval(0);
+          id(cam).set_max_update_interval(UINT32_MAX);
+          ESP_LOGI("cam_ctl", "camera stream stopped; driver remains initialized");
+      - light.turn_off: status_led
+
+  - platform: template
+    id: mic_power
+    name: "Microphone"
+    icon: mdi:microphone
+    optimistic: true
+    restore_state: none
+    initial_state: OFF
+    turn_on_action:
+      - microphone.capture: mic
+      - lambda: ESP_LOGI("mic_ctl", "capture started");
+    turn_off_action:
+      - microphone.stop_capture: mic
+      - lambda: ESP_LOGI("mic_ctl", "capture stopped");
+
+i2c:
+  - id: camera_i2c
+    sda: GPIO17
+    scl: GPIO41
+    scan: true
+
+esp32_camera:
+  id: cam
+  name: "PY260 camera"
+  external_clock:
+    pin: GPIO11
+    frequency: 20MHz
+  i2c_id: camera_i2c
+  data_pins: [GPIO6, GPIO15, GPIO16, GPIO7, GPIO5, GPIO10, GPIO4, GPIO13]
+  vsync_pin: GPIO42
+  href_pin: GPIO18
+  pixel_clock_pin: GPIO12
+  reset_pin: GPIO21
+  # 1920X1080 is what the camera starts with; the resolution select may go to
+  # 5 MP at runtime because the JPEG buffer is 1 MB for every frame size.
+  resolution: ${cam_frame_width}X${cam_frame_height}
+  pixel_format: JPEG
+  jpeg_quality: 63
+  max_framerate: ${cam_max_fps} fps
+  idle_framerate: ${cam_idle_fps} fps
+  # Two buffers make ESPHome select CAMERA_GRAB_LATEST. This costs about 1 MB
+  # more PSRAM, and the driver keeps capturing while streaming is switched off.
+  frame_buffer_count: 2
+  frame_buffer_location: PSRAM
+  # Raw register values: the PY260 inverts both, so false (0) is the flipped
+  # image. They match the entity defaults, flip ON and mirror OFF, which
+  # cam_apply writes right after setup.
+  vertical_flip: false
+  horizontal_mirror: false
+
+# ---------------------------------------------------------------------------
+# Microphone (U7, PDM, MSM1261D4030HCPM)
+# Schematic: MIC_CLK = GPIO47 (PDM clock), MIC_DATA = GPIO48.
+# ---------------------------------------------------------------------------
+i2s_audio:
+  - id: mic_bus
+    # For a PDM microphone this pin carries the PDM clock.
+    i2s_lrclk_pin: GPIO47
+
+microphone:
+  - platform: i2s_audio
+    id: mic
+    i2s_audio_id: mic_bus
+    i2s_din_pin: GPIO48
+    adc_type: external
+    pdm: true
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    channel: left
+
+# A microphone on its own has no sink: Home Assistant has no live microphone
+# entity for ESPHome at the moment.
+
+# ---------------------------------------------------------------------------
+# Runtime camera controls
+#
+# esp32_camera applies its YAML parameters once, in setup(), so a runtime change
+# has to go through the sensor driver (esp_camera_sensor_get()). The supported
+# runtime controls are resolution, JPEG quality, brightness, contrast,
+# saturation, white balance, special effect, vertical flip and horizontal
+# mirror. AGC is forced back to automatic on every apply.
+#
+# Sharpness, denoise, AE level, gain ceiling and test pattern are driver stubs.
+# Manual gain and exposure were removed because esp32-camera's MEGA_CCM
+# exposure_line path writes val >> 8 to both exposure bytes. Manual AGC without
+# those controls only produces dark frames.
+#
+# The sensor silently drops register writes for about 100 ms after a frame-size
+# change, even though the writes return success, so cam_apply waits before
+# writing the other controls.
+#
+# Every control writes the whole set from its current entity state through
+# cam_apply, so the camera is consistent after a restart as well.
+# ---------------------------------------------------------------------------
+globals:
+  - id: cam_streaming
+    type: bool
+    initial_value: "true"
+  # Latched across a script restart during the post-frame-size settling delay.
+  - id: cam_frame_changed
+    type: bool
+    initial_value: "false"
+  # A frame size written inside the previous one's settling window is dropped,
+  # yet the driver's cached status still advances, so it would never be retried.
+  - id: cam_frame_written_ms
+    type: uint32_t
+    initial_value: "0"
+
+script:
+  - id: cam_apply
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return millis() - id(cam_frame_written_ms) < 150;
+          then:
+            - delay: 150ms
+      - lambda: |-
+          sensor_t *s = esp_camera_sensor_get();
+          if (s == nullptr) {
+            ESP_LOGD("cam_ctl", "no sensor yet");
+            return;
+          }
+          StringRef res = id(cam_resolution).current_option();
+          framesize_t fs = FRAMESIZE_FHD;
+          int pixels = 1920 * 1080;
+          if (res == "320x240") { fs = FRAMESIZE_QVGA; pixels = 320 * 240; }
+          else if (res == "640x480") { fs = FRAMESIZE_VGA; pixels = 640 * 480; }
+          else if (res == "1280x720") { fs = FRAMESIZE_HD; pixels = 1280 * 720; }
+          else if (res == "1600x1200") { fs = FRAMESIZE_UXGA; pixels = 1600 * 1200; }
+          else if (res == "2592x1944") { fs = FRAMESIZE_5MP; pixels = 2592 * 1944; }
+          if (pixels / 5 > ${cam_jpeg_recv_bytes}) {
+            ESP_LOGW("cam_ctl", "%s needs a larger cam_jpeg_recv_bytes", res.c_str());
+            return;
+          }
+          if (s->status.framesize == fs)
+            return;
+          int rc = s->set_framesize(s, fs);
+          if (rc != 0) {
+            ESP_LOGW("cam_ctl", "PY260 rejected frame size %s", res.c_str());
+            return;
+          }
+          id(cam_frame_changed) = true;
+          id(cam_frame_written_ms) = millis();
+          ESP_LOGI("cam_ctl", "frame size %s -> sensor status %u", res.c_str(),
+                   (unsigned) s->status.framesize);
+      - if:
+          condition:
+            lambda: return id(cam_frame_changed);
+          then:
+            - delay: 150ms
+      - lambda: |-
+          sensor_t *s = esp_camera_sensor_get();
+          if (s == nullptr) return;
+          auto encode_tint = [](int v) {
+            return v == 0 ? 0 : (v > 0 ? 2 * v - 1 : -2 * v);
+          };
+          s->set_brightness(s, encode_tint((int) id(cam_brightness).state));
+          s->set_contrast(s, encode_tint((int) id(cam_contrast).state));
+          s->set_saturation(s, encode_tint((int) id(cam_saturation).state));
+          s->set_quality(s, (int) id(cam_jpeg_quality).state);
+          s->set_aec2(s, 0);
+          // The module's flip and mirror registers have inverted polarity.
+          s->set_vflip(s, id(cam_vflip).current_option() == "ON" ? 0 : 1);
+          s->set_hmirror(s, id(cam_hmirror).current_option() == "ON" ? 0 : 1);
+
+          StringRef wb = id(cam_wb_mode).current_option();
+          int wb_mode = 0;
+          if (wb == "SUNNY") wb_mode = 1;
+          else if (wb == "OFFICE") wb_mode = 2;
+          else if (wb == "CLOUDY") wb_mode = 3;
+          else if (wb == "HOME") wb_mode = 4;
+          s->set_wb_mode(s, wb_mode);
+
+          StringRef effect = id(cam_special_effect).current_option();
+          int effect_id = 0;
+          // Measured on this PY260: registers 1-3 all render grayscale; 4-6
+          // are sepia, negative and green on this firmware.
+          if (effect == "GRAYSCALE") effect_id = 3;
+          else if (effect == "SEPIA") effect_id = 4;
+          else if (effect == "NEGATIVE") effect_id = 5;
+          else if (effect == "GREEN") effect_id = 6;
+          s->set_special_effect(s, effect_id);
+          id(cam_frame_changed) = false;
+
+# User tuning is restored from preferences; flash is written only after a
+# change and the preferences syncer flushes at most once per minute.
+select:
+  - platform: template
+    id: cam_resolution
+    name: "Camera Resolution"
+    entity_category: config
+    icon: mdi:image-size-select-large
+    optimistic: true
+    restore_value: true
+    initial_option: "${cam_frame_width}x${cam_frame_height}"
+    options:
+      - "320x240"
+      - "640x480"
+      - "1280x720"
+      - "1600x1200"
+      - "1920x1080"
+      - "2592x1944"
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_wb_mode
+    name: "Camera White Balance"
+    entity_category: config
+    icon: mdi:white-balance-auto
+    optimistic: true
+    restore_value: true
+    initial_option: "AUTO"
+    options: ["AUTO", "SUNNY", "OFFICE", "CLOUDY", "HOME"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_special_effect
+    name: "Camera Special Effect"
+    entity_category: config
+    icon: mdi:image-filter-vintage
+    optimistic: true
+    restore_value: true
+    initial_option: "NONE"
+    options: ["NONE", "GRAYSCALE", "SEPIA", "NEGATIVE", "GREEN"]
+    on_value:
+      - script.execute: cam_apply
+
+  # The PY260 flip and mirror registers use inverted polarity: write 0 for ON.
+  - platform: template
+    id: cam_vflip
+    name: "Camera Vertical Flip"
+    entity_category: config
+    icon: mdi:flip-vertical
+    optimistic: true
+    restore_value: true
+    initial_option: "ON"
+    options: ["OFF", "ON"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_hmirror
+    name: "Camera Horizontal Mirror"
+    entity_category: config
+    icon: mdi:flip-horizontal
+    optimistic: true
+    restore_value: true
+    initial_option: "OFF"
+    options: ["OFF", "ON"]
+    on_value:
+      - script.execute: cam_apply
+
+number:
+  # Signed values are encoded in the vendor's 0/1,2,3,4 register order.
+  - platform: template
+    id: cam_brightness
+    name: "Camera Brightness"
+    entity_category: config
+    icon: mdi:brightness-6
+    optimistic: true
+    restore_value: true
+    min_value: -4
+    max_value: 4
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_contrast
+    name: "Camera Contrast"
+    entity_category: config
+    icon: mdi:contrast-box
+    optimistic: true
+    restore_value: true
+    min_value: -3
+    max_value: 3
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_saturation
+    name: "Camera Saturation"
+    entity_category: config
+    icon: mdi:palette
+    optimistic: true
+    restore_value: true
+    min_value: -3
+    max_value: 3
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_jpeg_quality
+    name: "Camera JPEG Quality"
+    entity_category: config
+    icon: mdi:file-jpg-box
+    optimistic: true
+    restore_value: true
+    min_value: 6
+    max_value: 63
+    step: 1
+    initial_value: 63
+    on_value:
+      # The PY260 scale is not monotonic: q6 uses q10's tables and q20 is finer
+      # than q10. At 1920x1080, measured q10/q20/q30/q35/q40/q45/q50/q55/q63
+      # averaged 381/249/188/168/147/138/129/119/109 KB at 0.75/1.15/1.50/
+      # 1.70/1.90/2.10/2.20/2.35/2.55 fps. Lower values make larger frames and
+      # cap sensor output near 280 KB/s.
+      - script.execute: cam_apply

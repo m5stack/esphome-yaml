@@ -10,43 +10,6 @@
 # Unit and Module tests include a dummy host from common/hosts/.
 
 [[example]]
-config = "examples/camera/atoms3r-cam-example.yaml"
-title = "AtomS3R-CAM"
-# config fails on ESPHome 2026.11.0: examples/camera/atoms3r-cam-example.yaml:37:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
-
-[[example]]
-config = "examples/camera/atoms3r-m12-example.yaml"
-title = "M5Stack AtomS3R M12"
-
-[[example]]
-config = "examples/camera/stamp-addon-cam0308.yaml"
-title = "Stamp-AddOn Cam0308"
-# config fails on ESPHome 2026.11.0: examples/camera/stamp-addon-cam0308.yaml:34:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
-
-[[example]]
-config = "examples/camera/stamp-addon-cam3660.yaml"
-title = "Stamp-AddOn Cam3660"
-# config fails on ESPHome 2026.11.0: examples/camera/stamp-addon-cam3660.yaml:20:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
-
-[[example]]
-config = "examples/camera/timercamera-f-example.yaml"
-title = "M5Stack TimerCamera-F"
-
-[[example]]
-config = "examples/camera/timercamera-x-example.yaml"
-title = "M5Stack TimerCamera-X"
-
-[[example]]
-config = "examples/camera/unit-cams3-5mp.yaml"
-title = "M5Stack Unit CamS3 5MP"
-# Has its own ESP32-S3; kept out of the compile check until it becomes a
-# factory config under examples/camera/.
-build = false
-
-[[example]]
 config = "examples/kit/atoms3u.yaml"
 title = "M5Stack AtomS3U"
 

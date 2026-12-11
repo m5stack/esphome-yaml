@@ -1,0 +1,18 @@
+# Diagnostics shared by every camera. Periodic values that are not needed for
+# normal use stay disabled so they do not add state traffic until requested.
+safe_mode:
+  # RTC catches software crash loops without writing the boot counter on every boot.
+  storage: rtc
+
+text_sensor:
+  - platform: uptime
+    name: "Uptime"
+    disabled_by_default: true
+    update_interval: 30s
+
+button:
+  - platform: restart
+    name: "Restart"
+
+  - platform: safe_mode
+    name: "Safe Mode"
