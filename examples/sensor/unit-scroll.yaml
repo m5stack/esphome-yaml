@@ -1,58 +1,25 @@
-# Board: M5Stack CoreS3 (M5Stack)
-# Definition: definitions/boards/m5stack-cores3/manifest.yaml
+# M5Stack Unit Scroll: https://docs.m5stack.com/en/unit/Scroll
+# Compile test on a dummy host; this is not flashable firmware.
 
-esphome:
-  min_version: 2026.11.0
-  name: unit-scroll
-  friendly_name: Unit Scroll
-  name_add_mac_suffix: true
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-scroll
+      friendly_name: Unit Scroll
+  i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
-esp32:
-  board: m5stack-cores3
-  framework:
-    type: arduino
-
-logger:
-  level: DEBUG
-
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-  ap:
-    ssid: "Unit Scroll Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
-
-captive_portal:
-
-# Load the custom Unit Scroll component from this repository.
 external_components:
-  - source: github://m5stack/esphome-yaml/components
-    components: unit_scroll
-    refresh: 0s
+  # Not upstream yet; feat-m5stack-unit-scroll carries only this component, on the
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-scroll
+    components: [m5stack_unit_scroll]
 
-## Grove I2C port on M5Stack CoreS3.
-i2c:
-  - id: grove_i2c
-    sda: GPIO2
-    scl: GPIO1
-    scan: true
-
-# Unit Scroll device and initial RGB LED color.
-unit_scroll:
+m5stack_unit_scroll:
   id: my_scroll
-  i2c_id: grove_i2c
+  i2c_id: i2c_bus
   address: 0x40
-  direction: true # false = clockwise increases value, true = counterclockwise increases value
+  direction: true
   rgb_red: 0
   rgb_green: 255
   rgb_blue: 0
@@ -63,7 +30,6 @@ globals:
     restore_value: false
     initial_value: 'true'
 
-# Poll the encoder and button, then update the RGB LED color.
 interval:
   - interval: 100ms
     then:
@@ -72,7 +38,10 @@ interval:
           static uint16_t last_value = 0;
           static bool has_last_value = false;
 
-          bool button = id(my_scroll).get_button_state();
+          bool button = false;
+          uint16_t value = 0;
+          if (!id(my_scroll).read_button_state(&button) || !id(my_scroll).read_value(&value))
+            return;
           bool led_toggled = false;
           if (button && !last_button) {
             id(scroll_led_enabled) = !id(scroll_led_enabled);
@@ -85,11 +54,8 @@ interval:
           }
           last_button = button;
 
-          uint16_t value = id(my_scroll).get_value();
-          id(scroll_encoder_value).publish_state(value);
           bool value_changed = !has_last_value || value != last_value;
 
-          // Map the encoder value to a simple RGB color wheel.
           uint8_t position = static_cast<uint8_t>(value & 0xFF);
           uint8_t region = position / 43;
           uint8_t remainder = (position - (region * 43)) * 6;
@@ -123,40 +89,32 @@ interval:
           }
 
 sensor:
-  - platform: template
+  - platform: m5stack_unit_scroll
+    m5stack_unit_scroll_id: my_scroll
     id: scroll_encoder_value
-    name: "Encoder Value"
-    icon: mdi:rotate-right
-    accuracy_decimals: 0
-    update_interval: never
+    name: Encoder Value
+    update_interval: 100ms
 
-# Expose each RGB channel as an output for the RGB light platform.
 output:
-  - platform: unit_scroll
+  - platform: m5stack_unit_scroll
     id: scroll_rgb_red_output
-    unit_scroll_id: my_scroll
+    m5stack_unit_scroll_id: my_scroll
     channel: rgb_red
-
-  - platform: unit_scroll
+  - platform: m5stack_unit_scroll
     id: scroll_rgb_green_output
-    unit_scroll_id: my_scroll
+    m5stack_unit_scroll_id: my_scroll
     channel: rgb_green
-
-  - platform: unit_scroll
+  - platform: m5stack_unit_scroll
     id: scroll_rgb_blue_output
-    unit_scroll_id: my_scroll
+    m5stack_unit_scroll_id: my_scroll
     channel: rgb_blue
 
-# Combine the three outputs into one RGB light entity.
 light:
   - platform: rgb
     id: scroll_rgb_led
-    name: "RGB LED"
+    name: RGB LED
     red: scroll_rgb_red_output
     green: scroll_rgb_green_output
     blue: scroll_rgb_blue_output
     restore_mode: ALWAYS_OFF
     default_transition_length: 0s
-
-
-

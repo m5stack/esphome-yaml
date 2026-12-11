@@ -39,6 +39,7 @@ COMPILE_INFRA_PATHS = (
     ".ci/scripts/",
     ".ci/docker/",
     ".github/workflows/firmware.yml",
+    "common/hosts/",
 )
 
 ASSET_RE = re.compile(r"[a-z0-9][a-z0-9._-]*[a-z0-9]")

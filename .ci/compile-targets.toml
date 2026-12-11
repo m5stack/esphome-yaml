@@ -7,6 +7,7 @@
 #
 # Every tracked examples/**/*.yaml that is not a *.factory.yaml must appear
 # here (CI fails otherwise).
+# Unit and Module tests include a dummy host from common/hosts/.
 
 [[example]]
 config = "examples/kit/atoms3u.yaml"
@@ -36,21 +37,15 @@ build = false
 
 [[example]]
 config = "examples/sensor/module-dual-kmeter.yaml"
-title = "M5Stack CoreS3 with Dual KMeter"
-# config fails on ESPHome 2026.11.0: examples/sensor/module-dual-kmeter.yaml:69:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
+title = "M5Stack Module13.2 Dual Kmeter"
 
 [[example]]
 config = "examples/sensor/unit-ac-measure.yaml"
 title = "Unit ACMeasure"
-# config fails on ESPHome 2026.11.0: examples/sensor/unit-ac-measure.yaml:35:13: error: Could not clone https://github.com/Jasionf/echo-pyramid-components.git: the repository does not exist, or it is private and needs a username and password. Git reported: repository 'https://github.com/Jasionf/echo-pyramid-components.git/' not found.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-encoder.yaml"
 title = "Unit Encoder"
-# config fails on ESPHome 2026.11.0: examples/sensor/unit-encoder.yaml:33:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-fader.yaml"
@@ -59,26 +54,18 @@ title = "Unit Fader"
 [[example]]
 config = "examples/sensor/unit-joystick2.yaml"
 title = "Unit Joystick2"
-# config fails on ESPHome 2026.11.0: examples/sensor/unit-joystick2.yaml:34:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-scroll.yaml"
 title = "Unit Scroll"
-# config fails on ESPHome 2026.11.0: examples/sensor/unit-scroll.yaml:39:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-step16.yaml"
 title = "M5Stack Unit 16 Step"
-# config fails on ESPHome 2026.11.0: examples/sensor/unit-step16.yaml:36:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-tmos.yaml"
 title = "Unit TMOS"
-# config fails on ESPHome 2026.11.0: examples/sensor/unit-tmos.yaml:32:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
 
 [[example]]
 config = "examples/sensor/unit-tube-pressure.yaml"

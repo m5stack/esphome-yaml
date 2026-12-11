@@ -1,119 +1,77 @@
-esphome:
-  min_version: 2026.11.0
-  name: "unit-step16"
-  friendly_name: M5Stack Unit 16 Step
-  name_add_mac_suffix: true
+# M5Stack Unit 16 Step: https://docs.m5stack.com/en/unit/Step16
+# Compile test on a dummy host; this is not flashable firmware.
 
-esp32:
-  variant: esp32
-  framework:
-    type: esp-idf
-
-
-logger:
-
-
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-
-  
-  ap:
-    ssid: "Unit-16-Step Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-idf.yaml
+    vars:
+      name: unit-step16
+      friendly_name: M5Stack Unit 16 Step
+  i2c: !include ../../common/hosts/i2c/esp32-idf.yaml
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
-    components: unit_step16
-    refresh: 0s
+  # Not upstream yet; feat-m5stack-unit-step16 carries only this component, on the
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-step16
+    components: [m5stack_unit_step16]
 
-i2c:
-  - id: bsp_iic
-    scl: GPIO32
-    sda: GPIO26
-    scan: True
-    
-captive_portal:
-
-
-
-unit_step16:
+m5stack_unit_step16:
   id: my_step16
-  i2c_id: bsp_iic
+  i2c_id: i2c_bus
   address: 0x48
 
-
-
 sensor:
-  - platform: unit_step16
-    unit_step16_id: my_step16
-    name: "Encoder Value"
+  - platform: m5stack_unit_step16
+    m5stack_unit_step16_id: my_step16
+    name: Encoder Value
     update_interval: 100ms
     on_value:
       then:
         - logger.log:
             format: "Encoder value changed to: %.0f"
-            args: [ 'x' ]
-
-
+            args: [x]
 
 output:
-  - platform: unit_step16
+  - platform: m5stack_unit_step16
     id: led_brightness_output
-    unit_step16_id: my_step16
+    m5stack_unit_step16_id: my_step16
     channel: led_brightness
-
-  - platform: unit_step16
+  - platform: m5stack_unit_step16
     id: rgb_brightness_output
-    unit_step16_id: my_step16
+    m5stack_unit_step16_id: my_step16
     channel: rgb_brightness
-  
-  - platform: unit_step16
+  - platform: m5stack_unit_step16
     id: rgb_red_output
-    unit_step16_id: my_step16
+    m5stack_unit_step16_id: my_step16
     channel: rgb_red
-  
-  - platform: unit_step16
+  - platform: m5stack_unit_step16
     id: rgb_green_output
-    unit_step16_id: my_step16
+    m5stack_unit_step16_id: my_step16
     channel: rgb_green
-  
-  - platform: unit_step16
+  - platform: m5stack_unit_step16
     id: rgb_blue_output
-    unit_step16_id: my_step16
+    m5stack_unit_step16_id: my_step16
     channel: rgb_blue
 
 light:
   - platform: rgb
     id: step16_rgb_light
-    name: "Step16 RGB Light"
+    name: Step16 RGB Light
     red: rgb_red_output
     green: rgb_green_output
     blue: rgb_blue_output
-    restore_mode: ALWAYS_ON  
-    default_transition_length: 0s  
-
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s
   - platform: monochromatic
     id: step16_led_display
-    name: "Step16 LED Display"
+    name: Step16 LED Display
     output: led_brightness_output
-    restore_mode: ALWAYS_ON 
-    default_transition_length: 0s  
-
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s
 
 number:
   - platform: template
-    name: "RGB Brightness"
+    name: RGB Brightness
     min_value: 0
     max_value: 100
     step: 1

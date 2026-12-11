@@ -1,55 +1,29 @@
-esphome:
-  min_version: 2026.11.0
-  name: unit-tmos
-  friendly_name: Unit TMOS
-  name_add_mac_suffix: true
+# M5Stack Unit TMOS: https://docs.m5stack.com/en/unit/TMOS
+# Compile test on a dummy host; this is not flashable firmware.
 
-esp32:
-  board: esp32-s3-devkitc-1
-  framework:
-    type: esp-idf
-
-logger:
-
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-  ap:
-    ssid: "Unit-Tmos Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-tmos
+      friendly_name: Unit TMOS
+  i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
+  # Not upstream yet; feat-m5stack-unit-tmos carries only this component, on the
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-tmos
     components: [sths34pf80]
-    refresh: 0s
 
-i2c:
-  sda: GPIO2
-  scl: GPIO1
-  scan: true
-
-sensor:
-  - platform: sths34pf80
-    pres_flag:
-      name: "TMOS Presence Detected"
-    mot_flag:
-      name: "TMOS Motion Detected"
-    presence_threshold: 200   
-    motion_threshold: 200     
-    presence_hysteresis: 50   
-    motion_hysteresis: 50     
-    odr: 8          
-    update_interval: 1s   
-
-captive_portal:
-    
+sths34pf80:
+  i2c_id: i2c_bus
+  pres_flag:
+    name: TMOS Presence Detected
+  mot_flag:
+    name: TMOS Motion Detected
+  presence_threshold: 200
+  motion_threshold: 200
+  presence_hysteresis: 50
+  motion_hysteresis: 50
+  odr: 8
+  update_interval: 1s

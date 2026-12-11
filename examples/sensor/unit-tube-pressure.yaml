@@ -1,56 +1,29 @@
-esphome:
-  name: unit-tube-pressure
-  friendly_name: M5Stack Unit Tube Pressure
-  name_add_mac_suffix: true
-  min_version: 2026.11.0
+# M5Stack Unit Tube Pressure: https://docs.m5stack.com/en/unit/TubePressure
+# Compile test on a dummy host; this is not flashable firmware.
 
-esp32:
-  variant: esp32s3
-  framework:
-    type: esp-idf
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-tube-pressure
+      friendly_name: M5Stack Unit Tube Pressure
 
-# Enable logging
-logger:
-
-# Enable Home Assistant API
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-  ap:
-    ssid: "Tubepressure Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
-
-captive_portal:
-    
 sensor:
   - platform: adc
     pin: GPIO1
     id: adc_voltage
     attenuation: 12db
     update_interval: 100ms
-    unit_of_measurement: "V"
+    unit_of_measurement: V
     accuracy_decimals: 3
     filters:
       - multiply: 3.3
 
   - platform: template
-    name: "Pressure"
-    unit_of_measurement: "kPa"
+    name: Pressure
+    unit_of_measurement: kPa
     accuracy_decimals: 2
     update_interval: 100ms
     lambda: |-
-      float K = 100.0;
-      float B = 110.0;
-      float voltage = id(adc_voltage).state;  // 单位 V
-      float P = voltage * K - B;
-      return P;
+      const float voltage = id(adc_voltage).state;
+      return voltage * 100.0f - 110.0f;

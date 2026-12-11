@@ -1,91 +1,68 @@
-esphome:
-  min_version: 2026.11.0
-  name: unit-joystick2
-  friendly_name: Unit Joystick2
-  name_add_mac_suffix: true
+# M5Stack Unit Joystick2: https://docs.m5stack.com/en/unit/Joystick2
+# Compile test on a dummy host; this is not flashable firmware.
 
-esp32:
-  board: esp32-s3-devkitc-1
-  framework:
-    type: esp-idf
-
-logger:
-
-api:
-  encryption:
-
-ota:
-  - platform: esphome
-
-provisioning:
-  timeout: 15min
-
-wifi:
-  ap:
-    ssid: "Unit-Joystick2 Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
-
-captive_portal:
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-joystick2
+      friendly_name: Unit Joystick2
+  i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
-    components: [i2c_joystick_2]
-    refresh: 0s
+  # Not upstream yet; feat-m5stack-unit-joystick2 carries only this component, on the
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-joystick2
+    components: [m5stack_unit_joystick2]
 
-i2c:
-  - id: i2c_bus
-    sda: GPIO21
-    scl: GPIO22
-    scan: true
-
-i2c_joystick_2:
+m5stack_unit_joystick2:
   - id: joystick2
     i2c_id: i2c_bus
 
 sensor:
-  - platform: i2c_joystick_2
+  - platform: m5stack_unit_joystick2
     id: joystick2_x
-    i2c_joystick_2_id: joystick2
-    name: "Joystick2 X"
-    axis: x
-    mode: offset_12bit
+    m5stack_unit_joystick2_id: joystick2
+    name: Joystick2 X
+    axis: X
+    mode: OFFSET_12BIT
     update_interval: 100ms
     filters:
-      - delta: 3.0        
+      - delta: 3.0
 
-  - platform: i2c_joystick_2
-    i2c_joystick_2_id: joystick2
+  - platform: m5stack_unit_joystick2
     id: joystick2_y
-    name: "Joystick2 Y"
-    axis: y
-    mode: offset_12bit
+    m5stack_unit_joystick2_id: joystick2
+    name: Joystick2 Y
+    axis: Y
+    mode: OFFSET_12BIT
     update_interval: 100ms
     filters:
-      - delta: 3.0        
+      - delta: 3.0
 
 binary_sensor:
-  - platform: i2c_joystick_2
-    name: "Joystick2 Button"
+  - platform: m5stack_unit_joystick2
     id: joystick2_button
-    i2c_joystick_2_id: joystick2
+    m5stack_unit_joystick2_id: joystick2
+    name: Joystick2 Button
 
 output:
-  - platform: i2c_joystick_2
+  - platform: m5stack_unit_joystick2
+    m5stack_unit_joystick2_id: joystick2
     channel: CHANNEL_R
     id: red_output
-  - platform: i2c_joystick_2
+  - platform: m5stack_unit_joystick2
+    m5stack_unit_joystick2_id: joystick2
     channel: CHANNEL_G
     id: green_output
-  - platform: i2c_joystick_2
+  - platform: m5stack_unit_joystick2
+    m5stack_unit_joystick2_id: joystick2
     channel: CHANNEL_B
     id: blue_output
 
 light:
   - platform: rgb
-    name: "JoyStick2 Light"
+    name: Joystick2 Light
     red: red_output
     green: green_output
     blue: blue_output
