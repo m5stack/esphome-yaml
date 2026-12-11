@@ -1,0 +1,174 @@
+esphome:
+  name: m5stickc-plus
+  friendly_name: M5StickC-Plus
+  on_boot:
+    # AXP192 setup runs at IO (900) priority and disables LDO3 (DLDO3) at
+    # boot (it's the Core2's vibration motor rail). The ST7789 display sets
+    # up at DATA (600) priority, so without this, the panel logic rail is
+    # still off when the display sends its init sequence and the screen
+    # stays dark. Priority 899 runs after AXP192 setup but before the
+    # display's, so the rail is up in time.
+    - priority: 899
+      then:
+        - output.turn_on: lcd_power
+
+esp32:
+  board: m5stick-c
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: "V5ljrb66ifpoQOA/cBkhEZc8NeJAAhevoQ6B9cymlsQ=" # example key, you are supposed to generate a new one
+
+ota:
+  - platform: esphome
+    password: "1acd8fee0f03cee556649b5b576a4289" # example passwd, you are supposed to generate a new one
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "M5StickC-Plus Fallback Hotspot"
+    password: "fallback-password"
+
+captive_portal:
+
+# I2C bus shared with the AXP192 PMU
+i2c:
+  id: bus_internal
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+
+# SPI bus for the ST7789v2 display (no MISO wired)
+spi:
+  clk_pin: GPIO13
+  mosi_pin: GPIO15
+
+external_components:
+  - source: github://m5stack/esphome-yaml
+    components: [ axp192 ]
+    refresh: 0s
+
+axp192:
+  id: axp192_pmu
+  i2c_id: bus_internal
+
+sensor:
+  # PMU
+  - platform: axp192
+    update_interval: 60s
+    id: axp192_sensor
+    battery_voltage:
+      name: "Battery Voltage"
+    battery_level:
+      name: "Battery Level"
+    battery_charging:
+      name: "Battery Charging"
+    battery_discharging:
+      name: "Battery Discharging"
+    usb_voltage:
+      name: "USB Voltage"
+    usb_current:
+      name: "USB Current"
+    vbus_present:
+      name: "VBus Supply Present"
+    internal_temperature:
+      name: "Internal Temperature"
+
+  - platform: wifi_signal
+    name: "WiFi Signal dB"
+    update_interval: 60s
+    entity_category: "diagnostic"
+
+  - platform: uptime
+    name: "M5StickC-Plus Uptime"
+
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO37
+      inverted: true
+    name: "Button A"
+    # Lights the red status LED while held, as a visual self-test of the
+    # button and LED wiring. Drives the output directly, so the "Red LED"
+    # light entity's reported state won't track this (it only reflects
+    # commands sent through the light itself).
+    on_press:
+      - output.turn_on: red_led_output
+    on_release:
+      - output.turn_off: red_led_output
+
+  - platform: gpio
+    pin:
+      number: GPIO39
+      inverted: true
+    name: "Button B"
+
+output:
+  # LCD backlight brightness. On the StickC Plus, LDO2 is wired to LCD_BL_VCC
+  # (DCDC3 is not connected to the display on this board, unlike the Core2).
+  - platform: axp192
+    type: range
+    channel: DLDO2
+    id: lcd_backlight_output
+    min_voltage: 2500
+    max_voltage: 3300
+
+  # ST7789v2 panel logic power. On the StickC Plus, LDO3 is wired to
+  # LCD_LOGIC_VCC. Turned on early by the on_boot automation above (see
+  # esphome: section) so the rail is up before the display is initialized.
+  - platform: axp192
+    channel: DLDO3
+    id: lcd_power
+    voltage: 3000
+
+  # Red status LED, wired directly to the ESP32 (not through the AXP192)
+  - platform: ledc
+    pin: GPIO10
+    id: red_led_output
+    inverted: true
+
+light:
+  - platform: monochromatic
+    id: display_backlight
+    name: "LCD Backlight"
+    icon: "mdi:brightness-6"
+    entity_category: config
+    output: lcd_backlight_output
+    restore_mode: ALWAYS_ON #Always want to have a backlight on when we boot up
+    default_transition_length: 250ms
+
+  - platform: binary
+    name: "LCD Power"
+    output: lcd_power
+    restore_mode: ALWAYS_ON #Keeps the entity state in sync; the on_boot automation above is what actually powers the rail in time for display init
+
+  - platform: monochromatic
+    name: "Red LED"
+    output: red_led_output
+
+remote_transmitter:
+  # IR LED is wired the same way as the red status LED: anode to 3.3V, cathode
+  # to the GPIO (active-low). Without inverted: true here, the idle level
+  # would hold the LED lit continuously and the carrier pulses would turn it
+  # off instead of on.
+  - pin:
+      number: GPIO9
+      inverted: true
+    carrier_duty_percent: 50%
+
+display:
+  - platform: st7789v
+    model: "TTGO TDisplay 135x240" # 1.14" 135x240 ST7789v2 panel used on the StickC Plus
+    # The TTGO TDisplay preset assumes backlight_pin GPIO4, which isn't wired
+    # on the StickC Plus (backlight is the AXP192 LDO2 rail above instead).
+    backlight_pin: no
+    cs_pin: GPIO5
+    dc_pin: GPIO23
+    reset_pin: GPIO18
+    rotation: 270
+    show_test_card: true
