@@ -3,6 +3,7 @@ substitutions:
   friendly_name: M5Stack AtomS3R M12
 
 packages:
+  diagnostics: !include cameras/wifi-s3-diagnostics.yaml
   ov3660-controls: !include cameras/ov3660-controls.yaml
 
 esphome:

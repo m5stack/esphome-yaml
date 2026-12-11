@@ -3,6 +3,7 @@ substitutions:
   friendly_name: M5Stack TimerCamera
 
 packages:
+  diagnostics: !include cameras/wifi-diagnostics.yaml
   ov3660-controls: !include cameras/ov3660-controls.yaml
 
 esphome:
@@ -27,6 +28,11 @@ esp32:
   flash_mode: qio
   framework:
     type: esp-idf
+    advanced:
+      # The battery ADC must remain usable while Wi-Fi performs flash writes.
+      # Keep this explicit; package composition can otherwise omit the automatic
+      # requirement before IDF writes sdkconfig.
+      adc_oneshot_in_iram: true
 
 psram:
   mode: quad

@@ -1,0 +1,9 @@
+packages:
+  diagnostics: !include diagnostics.yaml
+
+text_sensor:
+  - platform: ethernet_info
+    ip_address:
+      name: "IP Address"
+    mac_address:
+      name: "MAC Address"

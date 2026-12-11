@@ -1,0 +1,16 @@
+packages:
+  diagnostics: !include diagnostics.yaml
+
+sensor:
+  - platform: wifi_signal
+    name: "Wi-Fi Signal"
+    update_interval: 60s
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+    ssid:
+      name: "Wi-Fi SSID"
+    mac_address:
+      name: "MAC Address"

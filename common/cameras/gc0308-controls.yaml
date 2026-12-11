@@ -60,12 +60,16 @@ script:
           s->set_special_effect(s, effect_id);
           ESP_LOGD("cam_ctl", "applied GC0308 settings at %s", res.c_str());
 
+# User tuning is restored from preferences; flash is written only after a
+# change and the preferences syncer flushes at most once per minute.
 select:
   - platform: template
     id: cam_resolution
     name: "Camera Resolution"
+    entity_category: config
     icon: mdi:image-size-select-large
     optimistic: true
+    restore_value: true
     initial_option: "${cam_frame_width}x${cam_frame_height}"
     options:
       - "160x120"
@@ -77,8 +81,10 @@ select:
   - platform: template
     id: cam_wb_mode
     name: "Camera White Balance"
+    entity_category: config
     icon: mdi:white-balance-auto
     optimistic: true
+    restore_value: true
     initial_option: "AUTO"
     options: ["AUTO", "SUNNY", "CLOUDY", "OFFICE", "HOME"]
     on_value:
@@ -87,8 +93,10 @@ select:
   - platform: template
     id: cam_special_effect
     name: "Camera Special Effect"
+    entity_category: config
     icon: mdi:image-filter-vintage
     optimistic: true
+    restore_value: true
     initial_option: "NONE"
     options: ["NONE", "NEGATIVE", "GRAYSCALE"]
     on_value:
@@ -97,8 +105,10 @@ select:
   - platform: template
     id: cam_vflip
     name: "Camera Vertical Flip"
+    entity_category: config
     icon: mdi:flip-vertical
     optimistic: true
+    restore_value: true
     initial_option: "ON"
     options: ["OFF", "ON"]
     on_value:
@@ -107,8 +117,10 @@ select:
   - platform: template
     id: cam_hmirror
     name: "Camera Horizontal Mirror"
+    entity_category: config
     icon: mdi:flip-horizontal
     optimistic: true
+    restore_value: true
     initial_option: "OFF"
     options: ["OFF", "ON"]
     on_value:
@@ -118,8 +130,10 @@ number:
   - platform: template
     id: cam_contrast
     name: "Camera Contrast"
+    entity_category: config
     icon: mdi:contrast-box
     optimistic: true
+    restore_value: true
     min_value: -2
     max_value: 2
     step: 1
@@ -130,8 +144,10 @@ number:
   - platform: template
     id: cam_saturation
     name: "Camera Saturation"
+    entity_category: config
     icon: mdi:palette
     optimistic: true
+    restore_value: true
     min_value: -2
     max_value: 2
     step: 1
@@ -142,8 +158,10 @@ number:
   - platform: template
     id: cam_sharpness
     name: "Camera Sharpness"
+    entity_category: config
     icon: mdi:image-filter-center-focus
     optimistic: true
+    restore_value: true
     min_value: -2
     max_value: 2
     step: 1
@@ -154,8 +172,10 @@ number:
   - platform: template
     id: cam_ae_level
     name: "Camera AE Level"
+    entity_category: config
     icon: mdi:brightness-auto
     optimistic: true
+    restore_value: true
     min_value: -2
     max_value: 2
     step: 1
@@ -168,8 +188,9 @@ switch:
     id: cam_colorbar
     name: "Camera Color Bar"
     icon: mdi:palette-swatch
+    entity_category: config
     optimistic: true
-    restore_state: none
+    restore_state: all
     initial_state: OFF
     turn_on_action:
       - script.execute: cam_apply

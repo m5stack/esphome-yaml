@@ -1,5 +1,7 @@
 # Stamp-AddOn Cam0308/Cam3660 are designed for the Stamp-S3Bat:
 # ESP32-S3-PICO-1-N8R8, 8 MB quad flash and 8 MB octal PSRAM.
+packages:
+  diagnostics: !include cameras/wifi-s3-diagnostics.yaml
 
 esphome:
   min_version: 2026.11.0

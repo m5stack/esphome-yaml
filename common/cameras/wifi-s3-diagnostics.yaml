@@ -1,0 +1,10 @@
+packages:
+  network: !include wifi-diagnostics.yaml
+
+sensor:
+  # ESP32-S3 reads this from core; original ESP32 pulls in the PHY blob, so it
+  # stays out of the diagnostics used by the ESP32 and Ethernet boards.
+  - platform: internal_temperature
+    name: "Internal Temperature"
+    disabled_by_default: true
+    update_interval: 60s
