@@ -1,12 +1,25 @@
+packages:
+  ov3660-controls: !include cameras/ov3660-controls.yaml
+
 esphome:
   min_version: 2026.11.0
   name: unit-poe-cam-w-v1-rev1
   friendly_name: M5Stack Unit POE CAM V1.1
   name_add_mac_suffix: true
+  on_boot:
+    # esp32_camera::setup() is DATA (600); apply the entity defaults after it
+    # and before Ethernet/API startup so the camera is configured before HA asks.
+    priority: 550
+    then:
+      - script.execute: cam_apply
 
 esp32:
   variant: esp32
   flash_size: 16MB
+  # The XM25QH128B flash and ESP-PSRAM64H are both rated for 80 MHz. ESP-IDF
+  # only exposes 80 MHz PSRAM when the flash clock is also 80 MHz.
+  flash_frequency: 80MHz
+  flash_mode: qio
   framework:
     type: esp-idf
 
@@ -14,29 +27,18 @@ psram:
   mode: quad
   speed: 80MHz
 
-# Enable logging
 logger:
+  # The esp32_camera FPS line is DEBUG and is useful when checking the stream.
   level: DEBUG
 
-# Enable Home Assistant API
 api:
   encryption:
 
 ota:
   - platform: esphome
 
-
-
-# Wi-Fi or Ethernet, you can only enable one of it
-# wifi:
-#   ssid: !secret wifi_ssid
-#   password: !secret wifi_password
-
-#   # Enable fallback hotspot (captive portal) in case wifi connection fails
-#   ap:
-#     ssid: "unit-poe-cam-w-v1-rev1"
-#     password: ""
-
+# W5500: SCLK = GPIO23, MOSI = GPIO13, MISO = GPIO38, SCSn = GPIO4. INTn and
+# RSTn are only pulled up on the schematic; neither is wired to the ESP32.
 ethernet:
   type: W5500
   clk_pin: GPIO23
@@ -45,16 +47,23 @@ ethernet:
   cs_pin: GPIO4
   clock_speed: 20MHz
 
+network:
+  # The lwIP default can fill after a few camera chunks and stall the API loop.
+  tcp_send_buffer: 32768
 
+# OV3660 SCCB from the M5Stack schematic: SDA = GPIO14, SCL = GPIO12.
 i2c:
   - id: cam_i2c
     sda: GPIO14
-    scl: 
+    scl:
       number: GPIO12
       ignore_strapping_warning: true
 
-
+# OV3660 pin map from the M5Stack schematic: D0-D7 = GPIO32, 35, 34, 5, 39,
+# 18, 36, 19; VSYNC = 22; HREF = 26; PCLK = 21; XCLK = 27; reset = 15;
+# PWDN is not connected.
 esp32_camera:
+  id: cam
   name: "OV3660 Camera"
   i2c_id: cam_i2c
   external_clock:
@@ -64,19 +73,37 @@ esp32_camera:
     - GPIO32
     - GPIO35
     - GPIO34
-    - number: GPIO5 # OV3660 camera data Y5
+    - number: GPIO5
       ignore_strapping_warning: true
     - GPIO39
     - GPIO18
     - GPIO36
     - GPIO19
-  vsync_pin: GPIO22 
+  vsync_pin: GPIO22
   href_pin: GPIO26
   pixel_clock_pin: GPIO21
   reset_pin:
     number: GPIO15
     ignore_strapping_warning: true
+  resolution: ${cam_frame_width}x${cam_frame_height}
+  pixel_format: JPEG
+  jpeg_quality: 12
+  max_framerate: ${cam_max_fps} fps
+  idle_framerate: ${cam_idle_fps} fps
+  # One buffer avoids a second 1 MiB PSRAM allocation. CAMERA_GRAB_WHEN_EMPTY
+  # also lets the driver stop producing frames while streaming is paused.
+  frame_buffer_count: 1
+  frame_buffer_location: PSRAM
+  vertical_flip: true
+  horizontal_mirror: true
+  brightness: 0
+  contrast: 0
+  saturation: 0
+  special_effect: NONE
+  wb_mode: AUTO
+  ae_level: 0
 
+# GPIO37 is pulled up and shorts to ground through the front-panel button.
 binary_sensor:
   - platform: gpio
     name: "Button"
@@ -84,17 +111,18 @@ binary_sensor:
       number: GPIO37
       inverted: true
 
+# GPIO0 drives the blue status LED through a PNP transistor, so it is active low.
 output:
   - platform: ledc
+    id: status_led
     pin:
       number: GPIO0
       inverted: true
       ignore_strapping_warning: true
-    id: status_led
 
 light:
   - platform: monochromatic
-    output: status_led
-    name: "Status LED"
     id: sled
+    name: "Status LED"
+    output: status_led
     restore_mode: RESTORE_DEFAULT_ON
