@@ -1,0 +1,213 @@
+packages:
+  camera-streaming: !include camera-streaming.yaml
+
+substitutions:
+  # Build-time VGA keeps boot and the HA connection fast. Runtime selection can
+  # raise the sensor to QXGA because every size shares the fixed JPEG buffer.
+  cam_frame_width: 640
+  cam_frame_height: 480
+  # QXGA's automatic JPEG estimate is 2048 * 1536 / 5 = 629,146 bytes.
+  # One 1 MiB buffer covers that size with headroom and fits the 8 MiB PSRAM.
+  cam_jpeg_recv_bytes: "1048576"
+  # ESPHome API hand-off rates, not the rate produced by the sensor itself.
+  cam_max_fps: "5"
+  cam_idle_fps: "0.1"
+
+esp32:
+  framework:
+    sdkconfig_options:
+      # Camera JPEG buffers stay in PSRAM; let Wi-Fi/lwIP prefer PSRAM too so
+      # the 128 KB internal SRAM is available for DMA and the running stream.
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"
+      # The stock VGA-sized buffer would overflow as soon as HA selects a
+      # larger runtime resolution. Size one shared buffer for the QXGA option.
+      CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE_AUTO: "n"
+      CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE_CUSTOM: "y"
+      CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE: "${cam_jpeg_recv_bytes}"
+
+# esp32_camera applies its YAML values only during setup(). Runtime controls
+# use the OV3660 sensor_t methods directly with the sensor's standard ranges.
+script:
+  - id: cam_apply
+    mode: restart
+    then:
+      - lambda: |-
+          sensor_t *s = esp_camera_sensor_get();
+          if (s == nullptr) {
+            ESP_LOGD("cam_ctl", "camera sensor not ready");
+            return;
+          }
+
+          StringRef res = id(cam_resolution).current_option();
+          framesize_t fs = FRAMESIZE_VGA;
+          if (res == "320x240") fs = FRAMESIZE_QVGA;
+          else if (res == "800x600") fs = FRAMESIZE_SVGA;
+          else if (res == "1024x768") fs = FRAMESIZE_XGA;
+          else if (res == "1280x1024") fs = FRAMESIZE_SXGA;
+          else if (res == "1600x1200") fs = FRAMESIZE_UXGA;
+          else if (res == "1920x1080") fs = FRAMESIZE_FHD;
+          else if (res == "2048x1536") fs = FRAMESIZE_QXGA;
+
+          if (s->status.framesize != fs) {
+            const int rc = s->set_framesize(s, fs);
+            if (rc != 0) {
+              ESP_LOGW("cam_ctl", "OV3660 rejected resolution %s", res.c_str());
+              return;
+            }
+          }
+
+          s->set_brightness(s, static_cast<int>(id(cam_brightness).state));
+          s->set_contrast(s, static_cast<int>(id(cam_contrast).state));
+          s->set_saturation(s, static_cast<int>(id(cam_saturation).state));
+          s->set_quality(s, static_cast<int>(id(cam_jpeg_quality).state));
+          s->set_ae_level(s, static_cast<int>(id(cam_ae_level).state));
+          s->set_vflip(s, id(cam_vflip).current_option() == "ON");
+          s->set_hmirror(s, id(cam_hmirror).current_option() == "ON");
+
+          StringRef wb = id(cam_wb_mode).current_option();
+          int wb_mode = 0;
+          if (wb == "SUNNY") wb_mode = 1;
+          else if (wb == "CLOUDY") wb_mode = 2;
+          else if (wb == "OFFICE") wb_mode = 3;
+          else if (wb == "HOME") wb_mode = 4;
+          s->set_wb_mode(s, wb_mode);
+
+          StringRef effect = id(cam_special_effect).current_option();
+          int effect_id = 0;
+          if (effect == "NEGATIVE") effect_id = 1;
+          else if (effect == "GRAYSCALE") effect_id = 2;
+          else if (effect == "RED_TINT") effect_id = 3;
+          else if (effect == "GREEN_TINT") effect_id = 4;
+          else if (effect == "BLUE_TINT") effect_id = 5;
+          else if (effect == "SEPIA") effect_id = 6;
+          s->set_special_effect(s, effect_id);
+          ESP_LOGD("cam_ctl", "applied OV3660 settings at %s", res.c_str());
+
+select:
+  - platform: template
+    id: cam_resolution
+    name: "Camera Resolution"
+    icon: mdi:image-size-select-large
+    optimistic: true
+    initial_option: "${cam_frame_width}x${cam_frame_height}"
+    options:
+      - "320x240"
+      - "640x480"
+      - "800x600"
+      - "1024x768"
+      - "1280x1024"
+      - "1600x1200"
+      - "1920x1080"
+      - "2048x1536"
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_wb_mode
+    name: "Camera White Balance"
+    icon: mdi:white-balance-auto
+    optimistic: true
+    initial_option: "AUTO"
+    options: ["AUTO", "SUNNY", "CLOUDY", "OFFICE", "HOME"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_special_effect
+    name: "Camera Special Effect"
+    icon: mdi:image-filter-vintage
+    optimistic: true
+    initial_option: "NONE"
+    options:
+      - "NONE"
+      - "NEGATIVE"
+      - "GRAYSCALE"
+      - "RED_TINT"
+      - "GREEN_TINT"
+      - "BLUE_TINT"
+      - "SEPIA"
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_vflip
+    name: "Camera Vertical Flip"
+    icon: mdi:flip-vertical
+    optimistic: true
+    initial_option: "ON"
+    options: ["OFF", "ON"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_hmirror
+    name: "Camera Horizontal Mirror"
+    icon: mdi:flip-horizontal
+    optimistic: true
+    initial_option: "ON"
+    options: ["OFF", "ON"]
+    on_value:
+      - script.execute: cam_apply
+
+number:
+  - platform: template
+    id: cam_brightness
+    name: "Camera Brightness"
+    icon: mdi:brightness-6
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_contrast
+    name: "Camera Contrast"
+    icon: mdi:contrast-box
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_saturation
+    name: "Camera Saturation"
+    icon: mdi:palette
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_ae_level
+    name: "Camera AE Level"
+    icon: mdi:brightness-auto
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_jpeg_quality
+    name: "Camera JPEG Quality"
+    icon: mdi:file-jpg-box
+    optimistic: true
+    min_value: 6
+    max_value: 63
+    step: 1
+    initial_value: 12
+    on_value:
+      # OV3660 uses the esp32-camera scale: lower numbers mean higher quality
+      # and larger JPEG frames.
+      - script.execute: cam_apply

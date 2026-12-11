@@ -1,0 +1,177 @@
+packages:
+  camera-streaming: !include camera-streaming.yaml
+
+substitutions:
+  # Build-time VGA lets runtime controls downscale without reallocating the
+  # RGB565 frame buffer. Software JPEG conversion is limited to 5 fps.
+  cam_frame_width: 640
+  cam_frame_height: 480
+  cam_max_fps: "5"
+  cam_idle_fps: "0.1"
+
+# esp32_camera applies its YAML values only during setup(). The GC0308 driver
+# implements framesize, contrast, saturation, sharpness, AE level, flip, mirror,
+# white balance, special effects, and color bar; brightness and quality use its
+# dummy setters, so they are intentionally not exposed here.
+script:
+  - id: cam_apply
+    mode: restart
+    then:
+      - lambda: |-
+          sensor_t *s = esp_camera_sensor_get();
+          if (s == nullptr) {
+            ESP_LOGD("cam_ctl", "camera sensor not ready");
+            return;
+          }
+
+          StringRef res = id(cam_resolution).current_option();
+          framesize_t fs = FRAMESIZE_VGA;
+          if (res == "160x120") fs = FRAMESIZE_QQVGA;
+          else if (res == "320x240") fs = FRAMESIZE_QVGA;
+
+          if (s->status.framesize != fs) {
+            const int rc = s->set_framesize(s, fs);
+            if (rc != 0) {
+              ESP_LOGW("cam_ctl", "GC0308 rejected resolution %s", res.c_str());
+              return;
+            }
+          }
+
+          s->set_contrast(s, static_cast<int>(id(cam_contrast).state));
+          s->set_saturation(s, static_cast<int>(id(cam_saturation).state));
+          s->set_sharpness(s, static_cast<int>(id(cam_sharpness).state));
+          s->set_ae_level(s, static_cast<int>(id(cam_ae_level).state));
+          s->set_vflip(s, id(cam_vflip).current_option() == "ON");
+          s->set_hmirror(s, id(cam_hmirror).current_option() == "ON");
+          s->set_colorbar(s, id(cam_colorbar).state);
+
+          StringRef wb = id(cam_wb_mode).current_option();
+          int wb_mode = 0;
+          if (wb == "SUNNY") wb_mode = 1;
+          else if (wb == "CLOUDY") wb_mode = 2;
+          else if (wb == "OFFICE") wb_mode = 3;
+          else if (wb == "HOME") wb_mode = 4;
+          s->set_wb_mode(s, wb_mode);
+
+          StringRef effect = id(cam_special_effect).current_option();
+          int effect_id = 0;
+          if (effect == "NEGATIVE") effect_id = 1;
+          else if (effect == "GRAYSCALE") effect_id = 2;
+          s->set_special_effect(s, effect_id);
+          ESP_LOGD("cam_ctl", "applied GC0308 settings at %s", res.c_str());
+
+select:
+  - platform: template
+    id: cam_resolution
+    name: "Camera Resolution"
+    icon: mdi:image-size-select-large
+    optimistic: true
+    initial_option: "${cam_frame_width}x${cam_frame_height}"
+    options:
+      - "160x120"
+      - "320x240"
+      - "640x480"
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_wb_mode
+    name: "Camera White Balance"
+    icon: mdi:white-balance-auto
+    optimistic: true
+    initial_option: "AUTO"
+    options: ["AUTO", "SUNNY", "CLOUDY", "OFFICE", "HOME"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_special_effect
+    name: "Camera Special Effect"
+    icon: mdi:image-filter-vintage
+    optimistic: true
+    initial_option: "NONE"
+    options: ["NONE", "NEGATIVE", "GRAYSCALE"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_vflip
+    name: "Camera Vertical Flip"
+    icon: mdi:flip-vertical
+    optimistic: true
+    initial_option: "ON"
+    options: ["OFF", "ON"]
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_hmirror
+    name: "Camera Horizontal Mirror"
+    icon: mdi:flip-horizontal
+    optimistic: true
+    initial_option: "OFF"
+    options: ["OFF", "ON"]
+    on_value:
+      - script.execute: cam_apply
+
+number:
+  - platform: template
+    id: cam_contrast
+    name: "Camera Contrast"
+    icon: mdi:contrast-box
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_saturation
+    name: "Camera Saturation"
+    icon: mdi:palette
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_sharpness
+    name: "Camera Sharpness"
+    icon: mdi:image-filter-center-focus
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+  - platform: template
+    id: cam_ae_level
+    name: "Camera AE Level"
+    icon: mdi:brightness-auto
+    optimistic: true
+    min_value: -2
+    max_value: 2
+    step: 1
+    initial_value: 0
+    on_value:
+      - script.execute: cam_apply
+
+switch:
+  - platform: template
+    id: cam_colorbar
+    name: "Camera Color Bar"
+    icon: mdi:palette-swatch
+    optimistic: true
+    restore_state: none
+    initial_state: OFF
+    turn_on_action:
+      - script.execute: cam_apply
+    turn_off_action:
+      - script.execute: cam_apply
