@@ -1,0 +1,188 @@
+substitutions:
+  device_name: atoms3r-m12
+  friendly_name: M5Stack AtomS3R M12
+
+packages:
+  ov3660-controls: !include cameras/ov3660-controls.yaml
+
+esphome:
+  min_version: 2026.11.0
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  on_boot:
+    # GPIO18 is an active-low switch for the camera's entire 3.3 V rail. It is
+    # already on at HARDWARE (800); M5's demo waits 200 ms for the LP3992 and
+    # WL2863 rails before probing the sensor at DATA (600).
+    - priority: 700
+      then:
+        - lambda: |-
+            id(camera_power).turn_on();
+            vTaskDelay(pdMS_TO_TICKS(200));
+    # esp32_camera::setup() is DATA (600); apply HA defaults after it and
+    # before Wi-Fi/API startup.
+    - priority: 550
+      then:
+        - script.execute: cam_apply
+
+esp32:
+  variant: esp32s3
+  flash_size: 8MB
+  flash_frequency: 80MHz
+  flash_mode: qio
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # Camera task on core 1 alongside the ESPHome loop; Wi-Fi remains on core 0.
+      CONFIG_CAMERA_CORE1: "y"
+      # 64 KB data cache with 64-byte lines reduces DMA/cache churn into PSRAM.
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+      # Let Wi-Fi/lwIP use PSRAM when the running stream fragments internal RAM.
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+wifi:
+  # Camera streams are latency-sensitive; this board is not using deep sleep.
+  power_save_mode: none
+  ap:
+
+network:
+  # The lwIP default can fill after a few camera chunks and stall the API loop.
+  tcp_send_buffer: 32768
+
+captive_portal:
+
+# J4 pin 18 drives Q1, an active-low high-side switch for the camera 3.3 V rail.
+# Keep it internal so Home Assistant cannot accidentally remove camera power.
+switch:
+  - platform: gpio
+    id: camera_power
+    internal: true
+    pin:
+      number: GPIO18
+      inverted: true
+    restore_mode: ALWAYS_ON
+
+# Internal bus: BMI270 at 0x68; BMM150 is behind the BMI270 auxiliary I2C
+# interface at 0x10 and is not a direct device on this bus. Camera SCCB is
+# separate on GPIO12/GPIO9.
+i2c:
+  - id: internal_i2c
+    sda:
+      number: GPIO45
+      ignore_strapping_warning: true
+    scl:
+      number: GPIO0
+      ignore_strapping_warning: true
+    frequency: 100kHz
+  - id: cam_i2c
+    sda: GPIO12
+    scl: GPIO9
+    frequency: 100kHz
+
+motion:
+  - platform: bmi270
+    id: imu
+    i2c_id: internal_i2c
+    address: 0x68
+    update_interval: 5s
+    accelerometer_range: 4G
+    accelerometer_odr: 100HZ
+    gyroscope_range: 2000DPS
+    gyroscope_odr: 200HZ
+    aux_device: BMM150
+    aux_address: 0x10
+
+sensor:
+  - platform: motion
+    motion_id: imu
+    type: acceleration_x
+    name: "BMI270 Accel X"
+  - platform: motion
+    motion_id: imu
+    type: acceleration_y
+    name: "BMI270 Accel Y"
+  - platform: motion
+    motion_id: imu
+    type: acceleration_z
+    name: "BMI270 Accel Z"
+  - platform: motion
+    motion_id: imu
+    type: gyroscope_x
+    name: "BMI270 Gyro X"
+  - platform: motion
+    motion_id: imu
+    type: gyroscope_y
+    name: "BMI270 Gyro Y"
+  - platform: motion
+    motion_id: imu
+    type: gyroscope_z
+    name: "BMI270 Gyro Z"
+  - platform: bmi270
+    bmi270_id: imu
+    type: temperature
+    name: "BMI270 Temperature"
+  - platform: bmi270
+    bmi270_id: imu
+    type: magnetic_field_x
+    name: "BMM150 Magnetic Field X"
+  - platform: bmi270
+    bmi270_id: imu
+    type: magnetic_field_y
+    name: "BMM150 Magnetic Field Y"
+  - platform: bmi270
+    bmi270_id: imu
+    type: magnetic_field_z
+    name: "BMM150 Magnetic Field Z"
+
+# OV3660 pin map from the M5Stack ext-board schematic. PWDN is tied low on the
+# module; GPIO18 switches the camera rail, not the sensor's PWDN input.
+esp32_camera:
+  id: cam
+  name: "OV3660 Camera"
+  i2c_id: cam_i2c
+  external_clock:
+    pin: GPIO21
+    frequency: 20MHz
+  pixel_clock_pin: GPIO40
+  vsync_pin: GPIO10
+  href_pin: GPIO14
+  data_pins:
+    - number: GPIO3
+      ignore_strapping_warning: true
+    - GPIO42
+    - number: GPIO46
+      ignore_strapping_warning: true
+    - GPIO48
+    - GPIO4
+    - GPIO17
+    - GPIO11
+    - GPIO13
+  resolution: ${cam_frame_width}x${cam_frame_height}
+  pixel_format: JPEG
+  jpeg_quality: 12
+  max_framerate: ${cam_max_fps} fps
+  idle_framerate: ${cam_idle_fps} fps
+  frame_buffer_count: 1
+  frame_buffer_location: PSRAM
+  vertical_flip: true
+  horizontal_mirror: true
+  brightness: 0
+  contrast: 0
+  saturation: 0
+  special_effect: NONE
+  wb_mode: AUTO
+  ae_level: 0

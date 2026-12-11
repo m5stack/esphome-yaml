@@ -26,11 +26,14 @@ asset = "m5stack-timer-camera"
 title = "M5Stack TimerCamera"
 
 [[firmware]]
+config = "examples/camera/atoms3r-m12.factory.yaml"
+asset = "m5stack-atoms3r-m12"
+title = "M5Stack AtomS3R M12"
+
+[[firmware]]
 config = "examples/camera/atoms3r-cam.factory.yaml"
 asset = "m5stack-atoms3r-cam"
 title = "AtomS3R-CAM"
-# Not verified on the pinned ESPHome release yet.
-build = false
 
 [[firmware]]
 config = "examples/hmi/tab5-hmi.factory.yaml"
