@@ -31,6 +31,16 @@ asset = "m5stack-atoms3r-m12"
 title = "M5Stack AtomS3R M12"
 
 [[firmware]]
+config = "examples/camera/stamp-addon-cam0308.factory.yaml"
+asset = "m5stack-stamp-addon-cam0308"
+title = "Stamp-AddOn Cam0308"
+
+[[firmware]]
+config = "examples/camera/stamp-addon-cam3660.factory.yaml"
+asset = "m5stack-stamp-addon-cam3660"
+title = "Stamp-AddOn Cam3660"
+
+[[firmware]]
 config = "examples/camera/atoms3r-cam.factory.yaml"
 asset = "m5stack-atoms3r-cam"
 title = "AtomS3R-CAM"

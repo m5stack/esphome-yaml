@@ -1,0 +1,12 @@
+substitutions:
+  device_name: stamp-addon-cam3660
+  friendly_name: M5Stack Stamp-AddOn Cam3660
+  camera_name: OV3660 Camera
+  cam_pixel_format: JPEG
+  cam_jpeg_quality: "12"
+  cam_vertical_flip: "true"
+  cam_horizontal_mirror: "true"
+
+packages:
+  stamp-addon-cam: !include stamp-addon-cam-base.yaml
+  ov3660-controls: !include cameras/ov3660-controls.yaml

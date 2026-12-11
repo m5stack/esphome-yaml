@@ -9,18 +9,6 @@
 # here (CI fails otherwise).
 
 [[example]]
-config = "examples/camera/stamp-addon-cam0308.yaml"
-title = "Stamp-AddOn Cam0308"
-# config fails on ESPHome 2026.11.0: examples/camera/stamp-addon-cam0308.yaml:34:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
-
-[[example]]
-config = "examples/camera/stamp-addon-cam3660.yaml"
-title = "Stamp-AddOn Cam3660"
-# config fails on ESPHome 2026.11.0: examples/camera/stamp-addon-cam3660.yaml:20:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
-
-[[example]]
 config = "examples/camera/unit-cams3-5mp.yaml"
 title = "M5Stack Unit CamS3 5MP"
 

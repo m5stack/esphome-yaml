@@ -1,0 +1,25 @@
+packages:
+  stamp-addon-cam0308: !include ../../common/stamp-addon-cam0308-base.yaml
+
+esphome:
+  project:
+    name: m5stack.stamp-addon-cam0308
+    version: 2026.11.1
+
+dashboard_import:
+  package_import_url: github://m5stack/esphome-yaml/common/stamp-addon-cam0308-base.yaml@main
+
+provisioning:
+  timeout: 15min
+
+wifi:
+  on_connect:
+    - delay: 5s  # Gives time for improv results to be transmitted
+    - ble.disable:
+  on_disconnect:
+    - ble.enable:
+
+improv_serial:
+
+improv_ble:
+  authorizer: none
