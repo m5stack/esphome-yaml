@@ -1,0 +1,185 @@
+substitutions:
+  device_name: timer-camera
+  friendly_name: M5Stack TimerCamera
+
+packages:
+  ov3660-controls: !include cameras/ov3660-controls.yaml
+
+esphome:
+  min_version: 2026.11.0
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+  name_add_mac_suffix: true
+  on_boot:
+    # esp32_camera::setup() is DATA (600); apply the entity defaults after it
+    # and before Wi-Fi/API startup so the camera is configured before HA asks.
+    priority: 550
+    then:
+      - bm8563.read_time:
+      - script.execute: cam_apply
+
+esp32:
+  variant: esp32
+  flash_size: 4MB
+  # The W25Q32 and the board's quad PSRAM are both rated for 80 MHz. ESP-IDF
+  # only exposes 80 MHz PSRAM when the flash clock is also 80 MHz.
+  flash_frequency: 80MHz
+  flash_mode: qio
+  framework:
+    type: esp-idf
+
+psram:
+  mode: quad
+  speed: 80MHz
+
+logger:
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+wifi:
+  # Camera streams and HA API traffic are latency-sensitive; this board stays
+  # online on battery and is not using timed deep sleep.
+  power_save_mode: none
+  ap:
+
+network:
+  # The lwIP default can fill after a few camera chunks and stall the API loop.
+  tcp_send_buffer: 32768
+
+captive_portal:
+
+# BM8563: SCL = GPIO14, SDA = GPIO12. OV3660 SCCB: SCL = GPIO23, SDA = GPIO25.
+i2c:
+  - id: bsp_i2c
+    sda:
+      number: GPIO12
+      ignore_strapping_warning: true
+    scl: GPIO14
+  - id: cam_i2c
+    sda: GPIO25
+    scl: GPIO23
+
+time:
+  - platform: bm8563
+    id: rtc_time
+    i2c_id: bsp_i2c
+    update_interval: never
+  - platform: homeassistant
+    id: ha_time
+    on_time_sync:
+      then:
+        - bm8563.write_time:
+
+# GPIO33 drives the battery hold PMOS through a small NMOS. It must remain
+# high, otherwise removing USB power lets the PMOS turn off and kills the
+# device. Keep this internal so HA cannot accidentally power it down.
+switch:
+  - platform: gpio
+    id: bat_hold_pin
+    internal: true
+    pin: GPIO33
+    restore_mode: ALWAYS_ON
+
+# GPIO2 is the blue status LED. It is exposed as a normal light, not tied to
+# the streaming switch, so HA retains direct control of the LED.
+output:
+  - platform: ledc
+    id: blue_led_output
+    pin:
+      number: GPIO2
+      ignore_strapping_warning: true
+
+light:
+  - platform: monochromatic
+    id: blue_led
+    name: "Blue LED"
+    output: blue_led_output
+    restore_mode: RESTORE_DEFAULT_ON
+
+# GPIO38 measures VBAT through R28 = 1.37k and R29 = 2.67k:
+# (1.37 + 2.67) / 2.67 = 1.5131. The median and EMA remove ADC jitter without
+# hiding a real battery drop for long.
+sensor:
+  - platform: adc
+    pin: GPIO38
+    attenuation: 12dB
+    id: battery_voltage
+    name: "Battery Voltage"
+    device_class: voltage
+    state_class: measurement
+    unit_of_measurement: V
+    accuracy_decimals: 2
+    update_interval: 10s
+    # The filter defaults (median send_every 5, EMA send_every 15) would report
+    # only every 12.5 min; sample every 10 s, report once a minute.
+    filters:
+      - multiply: 1.5131
+      - median:
+          window_size: 5
+          send_every: 1
+      - exponential_moving_average:
+          alpha: 0.2
+          send_every: 6
+    on_value:
+      - component.update: battery_percent
+
+  - platform: template
+    id: battery_percent
+    name: "Battery Percentage"
+    device_class: battery
+    state_class: measurement
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: never
+    lambda: |-
+      const float voltage = id(battery_voltage).state;
+      return clamp(remap(voltage, 3.35f, 4.15f, 0.0f, 100.0f), 0.0f, 100.0f);
+
+# OV3660 pin map from the M5Stack schematic: D0-D7 = GPIO32, 35, 34, 5, 39,
+# 18, 36, 19; VSYNC = 22; HREF = 26; PCLK = 21; XCLK = 27; reset = 15;
+# PWDN is not connected. TimerCamera-F uses the same PCB with a fisheye lens.
+esp32_camera:
+  id: cam
+  name: "OV3660 Camera"
+  external_clock:
+    pin: GPIO27
+    frequency: 20MHz
+  i2c_id: cam_i2c
+  data_pins:
+    - GPIO32
+    - GPIO35
+    - GPIO34
+    - number: GPIO5
+      ignore_strapping_warning: true
+    - GPIO39
+    - GPIO18
+    - GPIO36
+    - GPIO19
+  vsync_pin: GPIO22
+  href_pin: GPIO26
+  pixel_clock_pin: GPIO21
+  reset_pin:
+    number: GPIO15
+    ignore_strapping_warning: true
+  resolution: ${cam_frame_width}x${cam_frame_height}
+  pixel_format: JPEG
+  jpeg_quality: 12
+  max_framerate: ${cam_max_fps} fps
+  idle_framerate: ${cam_idle_fps} fps
+  # One buffer avoids a second 1 MiB PSRAM allocation. CAMERA_GRAB_WHEN_EMPTY
+  # also lets the driver stop producing frames while streaming is paused.
+  frame_buffer_count: 1
+  frame_buffer_location: PSRAM
+  vertical_flip: true
+  horizontal_mirror: true
+  brightness: 0
+  contrast: 0
+  saturation: 0
+  special_effect: NONE
+  wb_mode: AUTO
+  ae_level: 0
+

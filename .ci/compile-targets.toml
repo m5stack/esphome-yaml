@@ -31,14 +31,6 @@ title = "Stamp-AddOn Cam3660"
 build = false
 
 [[example]]
-config = "examples/camera/timercamera-f-example.yaml"
-title = "M5Stack TimerCamera-F"
-
-[[example]]
-config = "examples/camera/timercamera-x-example.yaml"
-title = "M5Stack TimerCamera-X"
-
-[[example]]
 config = "examples/camera/unit-cams3-5mp.yaml"
 title = "M5Stack Unit CamS3 5MP"
 

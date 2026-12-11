@@ -21,6 +21,11 @@ asset = "m5stack-unit-poe-cam-w-v1.1"
 title = "Unit PoE CAM-W V1.1"
 
 [[firmware]]
+config = "examples/camera/timer-camera.factory.yaml"
+asset = "m5stack-timer-camera"
+title = "M5Stack TimerCamera"
+
+[[firmware]]
 config = "examples/camera/atoms3r-cam.factory.yaml"
 asset = "m5stack-atoms3r-cam"
 title = "AtomS3R-CAM"
