@@ -132,10 +132,12 @@ switch:
       - lambda: |-
           if (id(cam_streaming)) return;
           id(cam_streaming) = true;
+          // Same conversion as esp32_camera codegen: idle 0 fps disables idle captures.
+          constexpr float idle_fps = ${cam_idle_fps};
           id(cam).set_max_update_interval(
-              static_cast<uint32_t>(1000 / ${cam_max_fps}));
+              static_cast<uint32_t>(1000.0f / ${cam_max_fps}));
           id(cam).set_idle_update_interval(
-              static_cast<uint32_t>(1000 / ${cam_idle_fps}));
+              idle_fps > 0 ? static_cast<uint32_t>(1000.0f / idle_fps) : 0);
           ESP_LOGI("cam_ctl", "camera streaming");
       - script.execute: cam_apply
       - light.turn_on: status_led

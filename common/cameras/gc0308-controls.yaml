@@ -96,6 +96,9 @@ select:
             lambda: return id(cam_boot_resolution) >= 0 && static_cast<int>(i) != id(cam_boot_resolution);
           then:
             - script.execute: cam_resolution_reboot
+          # Back to the running size before the delay ends: no reboot needed.
+          else:
+            - script.stop: cam_resolution_reboot
 
   - platform: template
     id: cam_wb_mode
