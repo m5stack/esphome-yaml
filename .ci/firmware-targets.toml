@@ -26,6 +26,11 @@ asset = "m5stack-timer-camera"
 title = "M5Stack TimerCamera"
 
 [[firmware]]
+config = "examples/camera/unit-cams3-5mp.factory.yaml"
+asset = "m5stack-unit-cams3-5mp"
+title = "Unit CamS3 5MP"
+
+[[firmware]]
 config = "examples/camera/atoms3r-m12.factory.yaml"
 asset = "m5stack-atoms3r-m12"
 title = "M5Stack AtomS3R M12"

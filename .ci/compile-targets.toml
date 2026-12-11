@@ -9,10 +9,6 @@
 # here (CI fails otherwise).
 
 [[example]]
-config = "examples/camera/unit-cams3-5mp.yaml"
-title = "M5Stack Unit CamS3 5MP"
-
-[[example]]
 config = "examples/kit/atoms3u.yaml"
 title = "M5Stack AtomS3U"
 
