@@ -131,6 +131,11 @@ button:
     name: "Power Off"
     icon: mdi:power
     on_press:
+      # Template number writes remain buffered, so flush the latest wake
+      # interval while GPIO33 still holds the battery rail on.
+      - lambda: global_preferences->sync();
+      # Let the flash write settle before the battery hold is released.
+      - delay: 100ms
       - if:
           condition:
             lambda: return id(power_off_wake_minutes).state >= 1;
