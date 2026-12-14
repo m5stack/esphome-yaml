@@ -9,8 +9,8 @@ substitutions:
   # QXGA's automatic JPEG estimate is 2048 * 1536 / 5 = 629,146 bytes.
   # One 1 MiB buffer covers that size with headroom and fits the 8 MiB PSRAM.
   cam_jpeg_recv_bytes: "1048576"
-  # ESPHome API hand-off rates, not the rate produced by the sensor itself.
-  cam_max_fps: "5"
+  # ESPHome's hand-off cap; the delivered rate remains sensor/transport limited.
+  cam_max_fps: "20"
   cam_idle_fps: "0.1"
 
 esp32:
@@ -24,7 +24,6 @@ esp32:
       CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE_AUTO: "n"
       CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE_CUSTOM: "y"
       CONFIG_CAMERA_JPEG_MODE_FRAME_SIZE: "${cam_jpeg_recv_bytes}"
-
 
 # esp32_camera applies its YAML values only during setup(). Runtime controls
 # use the OV3660 sensor_t methods directly with the sensor's standard ranges.
@@ -55,6 +54,15 @@ script:
               ESP_LOGW("cam_ctl", "OV3660 rejected resolution %s", res.c_str());
               return;
             }
+          }
+
+          // esp32_camera setup() writes agc_gain_ceiling as the enum index
+          // (2X = 0) into 0x3A18/19, which caps AGC at 1x and leaves indoor
+          // frames black. Restore the driver's init-table ceiling 0x00F8;
+          // the 0x03FF maximum produced blank frames in a dark scene.
+          if (s->set_reg(s, 0x3A18, 0xFF, 0x00) != 0 ||
+              s->set_reg(s, 0x3A19, 0xFF, 0xF8) != 0) {
+            ESP_LOGW("cam_ctl", "OV3660 rejected the AGC gain ceiling");
           }
 
           s->set_brightness(s, static_cast<int>(id(cam_brightness).state));

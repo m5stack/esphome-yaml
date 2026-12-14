@@ -15,9 +15,6 @@ substitutions:
   cam_max_fps: "20"
   cam_idle_fps: "0.1"
 
-packages:
-  diagnostics: !include cameras/wifi-s3-diagnostics.yaml
-
 esphome:
   min_version: 2026.11.0
   on_boot:
