@@ -4,7 +4,7 @@ packages:
 esphome:
   project:
     name: m5stack.atoms3r-cam
-    version: 2026.11.1
+    version: 2026.11.3
 
 dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/atoms3r-cam-base.yaml@main

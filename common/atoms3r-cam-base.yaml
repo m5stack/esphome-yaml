@@ -1,5 +1,4 @@
 packages:
-  diagnostics: !include cameras/wifi-s3-diagnostics.yaml
   gc0308-controls: !include cameras/gc0308-controls.yaml
 
 esphome:
