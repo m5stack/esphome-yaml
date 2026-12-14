@@ -33,9 +33,9 @@ esp32:
       # requirement before IDF writes sdkconfig.
       adc_oneshot_in_iram: true
       # SRAM1 is the only way to get IRAM headroom on this chip, and the
-      # Wi-Fi/lwIP optimizations below need it. ESP32 rev3.1 only.
+      # Wi-Fi/lwIP optimizations below need it. ESP32 rev3.0 and newer.
       sram1_as_iram: true
-      minimum_chip_revision: 3.1
+      minimum_chip_revision: 3.0
     sdkconfig_options:
       # Keep the latency-sensitive Wi-Fi and lwIP paths in IRAM so camera/API
       # bursts do not wait on the flash cache.
