@@ -1,5 +1,4 @@
 packages:
-  diagnostics: !include cameras/ethernet-diagnostics.yaml
   ov3660-controls: !include cameras/ov3660-controls.yaml
 
 esphome:
