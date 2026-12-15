@@ -1,4 +1,8 @@
 # M5Dial v1.1 HMI: shared hardware, services and LVGL configuration.
+substitutions:
+  # Override for fork testing; released packages use the upstream image directory.
+  dial_image_base_url: https://raw.githubusercontent.com/m5stack/esphome-yaml/refs/heads/main/img/dial-v1-1-hmi
+
 esphome:
   min_version: 2026.11.3
 

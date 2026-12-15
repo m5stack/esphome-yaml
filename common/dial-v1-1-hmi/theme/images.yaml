@@ -1,23 +1,23 @@
 # M5Dial configuration: theme/images.yaml
 
 image:
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_settings_96.png, id: ic_settings_96, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_settings_48.png, id: ic_settings_48, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_light_96.png, id: ic_light_96, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_light_48.png, id: ic_light_48, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/halo_light.png, id: halo_light, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/color_light.png, id: color_light, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_fan_96.png, id: ic_fan_96, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_fan_48.png, id: ic_fan_48, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/halo_fan.png, id: halo_fan, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/color_fan.png, id: color_fan, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_ac_96.png, id: ic_ac_96, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_ac_48.png, id: ic_ac_48, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_music_96.png, id: ic_music_96, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_music_48.png, id: ic_music_48, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_camera_96.png, id: ic_camera_96, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ic_camera_48.png, id: ic_camera_48, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ui_prev_w.png, id: ui_prev_w, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ui_next_w.png, id: ui_next_w, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ui_play_w.png, id: ui_play_w, type: RGB565, transparency: alpha_channel}
-  - {platform: file, file: ../../../img/dial-v1-1-hmi/ui_pause_w.png, id: ui_pause_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_settings_96.png", id: ic_settings_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_settings_48.png", id: ic_settings_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_light_96.png", id: ic_light_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_light_48.png", id: ic_light_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/halo_light.png", id: halo_light, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/color_light.png", id: color_light, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_fan_96.png", id: ic_fan_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_fan_48.png", id: ic_fan_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/halo_fan.png", id: halo_fan, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/color_fan.png", id: color_fan, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_ac_96.png", id: ic_ac_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_ac_48.png", id: ic_ac_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_music_96.png", id: ic_music_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_music_48.png", id: ic_music_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_camera_96.png", id: ic_camera_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ic_camera_48.png", id: ic_camera_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ui_prev_w.png", id: ui_prev_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ui_next_w.png", id: ui_next_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ui_play_w.png", id: ui_play_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: "${dial_image_base_url}/ui_pause_w.png", id: ui_pause_w, type: RGB565, transparency: alpha_channel}
