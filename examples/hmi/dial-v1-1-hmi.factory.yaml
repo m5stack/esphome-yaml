@@ -3,10 +3,10 @@ packages:
   m5stack-dial-v1-1-hmi: !include ../../common/dial-v1-1-hmi/dial-v1-1-hmi-base.yaml
 esphome:
   project:
-    name: allen1279960730.dial-v1-1-hmi
+    name: m5stack.dial-v1-1-hmi
     version: "2026.12.15"
 dashboard_import:
-  package_import_url: github://allen1279960730/esphome-yaml/common/dial-v1-1-hmi/dial-v1-1-hmi-base.yaml@feat/dial-v1-1-hmi
+  package_import_url: github://m5stack/esphome-yaml/common/dial-v1-1-hmi/dial-v1-1-hmi-base.yaml@main
 provisioning:
   timeout: 15min
 improv_serial:

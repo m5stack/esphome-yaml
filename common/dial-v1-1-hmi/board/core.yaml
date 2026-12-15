@@ -6,8 +6,7 @@ esphome:
   libraries:
     - "JPEGDEC=https://github.com/esphome-libs/JPEGDEC#1.8.4-esphome.4"
   includes: [../include/dial_ui.h, ../include/dial_input_capture.h, ../include/dial_camera_worker.h, ../include/dial_resources.h, ../include/dial_logic.h]
-  platformio_options:
-    build_flags: ["-DUSE_WIFI_AP_PERSISTENT"]
+  build_flags: ["-DUSE_WIFI_AP_PERSISTENT"]
   on_boot:
     - priority: 1000
       then:
