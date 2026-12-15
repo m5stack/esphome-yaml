@@ -1,0 +1,11 @@
+# Rotary encoder direction and input actions.
+sensor:
+  - platform: rotary_encoder
+    id: dial_encoder
+    pin_a: {number: GPIO40, mode: INPUT_PULLUP}
+    pin_b: {number: GPIO41, mode: INPUT_PULLUP}
+    resolution: 2
+    on_clockwise:
+      - lambda: dial.rotate(1);
+    on_anticlockwise:
+      - lambda: dial.rotate(-1);

@@ -1,0 +1,12 @@
+# First installation on a blank M5Dial v1.1.
+packages:
+  m5stack-dial-v1-1-hmi: !include ../../common/dial-v1-1-hmi/dial-v1-1-hmi-base.yaml
+esphome:
+  project:
+    name: m5stack.dial-v1-1-hmi
+    version: "2026.12.15"
+dashboard_import:
+  package_import_url: github://m5stack/esphome-yaml/common/dial-v1-1-hmi/dial-v1-1-hmi-base.yaml@main
+provisioning:
+  timeout: 15min
+improv_serial:
