@@ -3,10 +3,10 @@ packages:
 
 substitutions:
   # Default frame size; the Camera Resolution select overrides it at boot.
-  # Software JPEG conversion is limited to 5 fps.
-  cam_frame_width: 640
-  cam_frame_height: 480
-  cam_max_fps: "5"
+  # Software JPEG conversion is limited to 10 fps.
+  cam_frame_width: 320
+  cam_frame_height: 240
+  cam_max_fps: "10"
   cam_idle_fps: "0.1"
 
 # Without PSRAM DMA, esp32-camera drops every RGB565 frame whose length differs

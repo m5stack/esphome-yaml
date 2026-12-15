@@ -11,14 +11,16 @@ esphome:
   friendly_name: ${friendly_name}
   name_add_mac_suffix: true
   on_boot:
-    # GPIO18 is an active-low switch for the camera's entire 3.3 V rail. It is
-    # already on at HARDWARE (800); M5's demo waits 200 ms for the LP3992 and
-    # WL2863 rails before probing the sensor at DATA (600).
-    - priority: 700
+    # GPIO18 is an active-low switch for the camera's entire 3.3 V rail. The
+    # SCCB bus is initialized at BUS (1000), so drive GPIO18 before that and
+    # let the LP3992 and WL2863 rails settle before SCCB touches GPIO12/9.
+    # The camera_power switch at HARDWARE (800) re-asserts the same state.
+    - priority: 1001
       then:
         - lambda: |-
-            id(camera_power).turn_on();
-            vTaskDelay(pdMS_TO_TICKS(200));
+            gpio_set_level(GPIO_NUM_18, 0);
+            gpio_set_direction(GPIO_NUM_18, GPIO_MODE_OUTPUT);
+            vTaskDelay(pdMS_TO_TICKS(1000));
     # esp32_camera::setup() is DATA (600); apply HA defaults after it and
     # before Wi-Fi/API startup.
     - priority: 550
