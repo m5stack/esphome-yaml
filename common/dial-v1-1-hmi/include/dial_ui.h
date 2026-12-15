@@ -60,23 +60,13 @@ class DialUI {
         call.perform();
       }
     }
-    if (key == "delay") saver_delay_ = settings_[3] = value;
+    if (key == "delay") saver_delay_ = settings_[2] = value;
     settings_dirty_ = true;
   }
 
   void configure(const std::string &key, const std::string &value) {
     if (key == "light" || key == "fan")
       dim_override_[key == "light" ? 1 : 2] = value == "Enable" ? 1 : value == "Disable" ? -1 : 0;
-    if (key == "zone") {
-      const auto it = std::find_if(cities_.begin(), cities_.end(), [&value](const char *city) { return value == city; });
-      if (it != cities_.end()) {
-        settings_[2] = it - cities_.begin();
-        if (rtc_ && ha_clock_) {
-          esphome::time::set_global_tz(zones_[settings_[2]]);
-
-        }
-      }
-    }
     settings_dirty_ = true;
   }
 
@@ -103,7 +93,7 @@ class DialUI {
       dragging_ = true;
       settings_edit_ = false;
       settings_dirty_ = true;
-      setting_position_ = std::clamp(setting_drag_origin_ + (touch_y_ - y) / 45.0f, 0.0f, 3.0f);
+      setting_position_ = std::clamp(setting_drag_origin_ + (touch_y_ - y) / 45.0f, 0.0f, 2.0f);
       setting_target_ = setting_position_;
       setting_row_ = std::lround(setting_position_);
     }
@@ -128,18 +118,15 @@ class DialUI {
     }
     if (selected_ == 0) {
       if (!settings_edit_) {
-        setting_row_ = std::clamp(setting_row_ + direction, 0, 3);
+        setting_row_ = std::clamp(setting_row_ + direction, 0, 2);
         setting_target_ = setting_row_;
         return;
       }
       int step = setting_row_ == 1 ? 5 : 1;
       int next = settings_[setting_row_] + direction * step;
-      constexpr std::array<int, 4> lo{0, 20, 0, 5};
-      constexpr std::array<int, 4> hi{60, 100, 15, 59};
-      if (setting_row_ == 2)
-        next = (next + hi[setting_row_] + 1) % (hi[setting_row_] + 1);
-      else
-        next = std::clamp(next, lo[setting_row_], hi[setting_row_]);
+      constexpr std::array<int, 3> lo{0, 20, 5};
+      constexpr std::array<int, 3> hi{60, 100, 59};
+      next = std::clamp(next, lo[setting_row_], hi[setting_row_]);
       if (setting_write) setting_write(setting_row_, next);
     } else if (selected_ == 1 || selected_ == 2) {
       int step = millis() - last_turn_ < 40 ? 3 : 1;
@@ -201,12 +188,7 @@ class DialUI {
     if (clicks_.poll(uint32_t(esp_timer_get_time() / 1000)) == dial_logic::ClickClassifier::SINGLE) press();
     const uint32_t now = millis();
     if (sleep_ && setup_screen_ != !connected()) redraw_ = true;
-    {
-      struct tm local{};
-      const auto epoch = rtc_->timestamp_now();
-      if (esphome::time::epoch_to_local_tm(epoch, zones_[settings_[2]], &local))
-        clock_ = esphome::ESPTime::from_c_tm(&local, epoch);
-    }
+    clock_ = ha_clock_->now();
     const uint32_t idle = now - activity_;
     if (screen_off_min_ && idle >= screen_off_min_ * 60000u && !dark_) {
       auto call = backlight_->turn_off();
@@ -300,27 +282,7 @@ class DialUI {
  private:
   static constexpr std::array<const char *, 6> titles_{"SETTINGS", "LIGHT", "FAN", "AC", "MUSIC", "CAMERA"};
   static constexpr std::array<uint32_t, 6> accents_{0x2DD494, 0xFFC53D, 0x2EC4F1, 0x3875D8, 0xAC78F5, 0xFF426B};
-  static constexpr std::array<const char *, 16> cities_{"Honolulu", "Los Angeles", "Denver", "Chicago", "New York", "Sao Paulo", "London", "Berlin", "Cairo", "Moscow", "Dubai", "Karachi", "Bangkok", "Beijing", "Tokyo", "Sydney"};
-  using ZoneRule = esphome::time::DSTRuleType;
-  static constexpr std::array<esphome::time::ParsedTimezone, 16> zones_{{
-    {36000, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {28800, 25200, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 11, 1, 0}},
-    {25200, 21600, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 11, 1, 0}},
-    {21600, 18000, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 11, 1, 0}},
-    {18000, 14400, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 3, 2, 0}, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 11, 1, 0}},
-    {10800, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {0, -3600, {3600, 0, ZoneRule::MONTH_WEEK_DAY, 3, 5, 0}, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 10, 5, 0}},
-    {-3600, -7200, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 3, 5, 0}, {10800, 0, ZoneRule::MONTH_WEEK_DAY, 10, 5, 0}},
-    {-7200, -10800, {0, 0, ZoneRule::MONTH_WEEK_DAY, 4, 5, 5}, {86400, 0, ZoneRule::MONTH_WEEK_DAY, 10, 5, 4}},
-    {-10800, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {-14400, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {-18000, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {-25200, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {-28800, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {-32400, 0, {0, 0, ZoneRule::NONE, 0, 0, 0}, {0, 0, ZoneRule::NONE, 0, 0, 0}},
-    {-36000, -39600, {7200, 0, ZoneRule::MONTH_WEEK_DAY, 10, 1, 0}, {10800, 0, ZoneRule::MONTH_WEEK_DAY, 4, 1, 0}},
-  }};
-  static constexpr std::array<const char *, 4> setting_names_{"Sleep", "Brightness", "Time Zone", "Screensaver"};
+  static constexpr std::array<const char *, 3> setting_names_{"Sleep", "Brightness", "Screensaver"};
   lv_obj_t *root_{}, *status_{}, *clock_label_{}, *secondary_{}, *preview_{}, *connect_{}, *toast_{}, *art_{}, *arc_{}, *power_{}, *spinner_{}, *live_{}, *mode_label_{}, *progress_{};
   std::array<lv_obj_t *, 6> carousel_{}, dots_{}, device_dots_{};
   std::array<int, 6> size_index_{};
@@ -335,7 +297,7 @@ class DialUI {
   std::array<std::string, 7> entities_{};
   std::array<std::map<std::string, std::string>, 7> values_{};
   std::array<int, 3> last_percent_{0, 100, 33}, dim_override_{};
-  std::array<int, 4> settings_{0, 100, 13, 5};
+  std::array<int, 3> settings_{0, 100, 5};
   esphome::ESPPreferenceObject prefs_{};
   esphome::ESPTime clock_{};
   std::string camera_url_, toast_text_, last_mode_{"cool"};
@@ -1152,7 +1114,7 @@ class DialUI {
   }
 
   lv_obj_t *settings_viewport_{};
-  std::array<lv_obj_t *, 4> setting_rows_{}, setting_icons_{}, setting_labels_{}, setting_values_{};
+  std::array<lv_obj_t *, 3> setting_rows_{}, setting_icons_{}, setting_labels_{}, setting_values_{};
   float setting_position_{1}, setting_target_{1}, setting_drag_origin_{1};
   float last_setting_position_{-100};
   int last_setting_selected_{-1};
@@ -1165,12 +1127,12 @@ class DialUI {
       setting_position_ += (setting_target_ - setting_position_) * .32f;
       if (std::abs(setting_target_ - setting_position_) < .003f) setting_position_ = setting_target_;
     }
-    int selected = std::clamp(int(std::lround(setting_position_)), 0, 3);
-    std::array<std::string, 4> values{
+    int selected = std::clamp(int(std::lround(setting_position_)), 0, 2);
+    std::array<std::string, 3> values{
       settings_[0] ? std::to_string(settings_[0]) + " min" : "Never",
-      std::to_string(settings_[1]) + "%", cities_[settings_[2]], std::to_string(settings_[3]) + " s"};
+      std::to_string(settings_[1]) + "%", std::to_string(settings_[2]) + " s"};
     bool moved = std::abs(setting_position_ - last_setting_position_) > .002f;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 3; ++i) {
       if (moved) {
         float distance = i - setting_position_;
         int x = 0;
@@ -1201,7 +1163,7 @@ class DialUI {
     last_setting_position_ = -100;
     last_setting_selected_ = -1;
     settings_dirty_ = true;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 3; ++i) {
       auto *row = shape(18, 103, 204, 37, 18, 0);
       lv_obj_set_parent(row, settings_viewport_);
       setting_rows_[i] = row;

@@ -7,7 +7,6 @@ packages:
   - !include services/logging.yaml
   - !include services/network.yaml
   - !include services/camera.yaml
-  - !include services/diagnostics.yaml
   - !include board/encoder.yaml
   - !include ui/tick.yaml
   - !include board/bus.yaml

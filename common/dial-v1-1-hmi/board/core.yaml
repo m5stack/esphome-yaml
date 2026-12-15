@@ -5,7 +5,7 @@ esphome:
   friendly_name: M5DialV1.1-ESPHome
   libraries:
     - "JPEGDEC=https://github.com/esphome-libs/JPEGDEC#1.8.4-esphome.4"
-  includes: [../include/dial_ui.h, ../include/dial_input_capture.h, ../include/dial_camera_worker.h, ../include/dial_resources.h, ../include/dial_logic.h]
+  includes: [../include/dial_ui.h, ../include/dial_input_capture.h, ../include/dial_camera_worker.h, ../include/dial_logic.h]
   build_flags: ["-DUSE_WIFI_AP_PERSISTENT"]
   on_boot:
     - priority: 1000
@@ -43,10 +43,8 @@ esphome:
             dial.setting_write = [](int row, int value) {
               if (row == 0) id(cfg_sleep).make_call().set_value(value).perform();
               if (row == 1) id(cfg_brightness).make_call().set_value(value).perform();
-              if (row == 2) id(cfg_zone).make_call().set_index(value).perform();
-              if (row == 3) id(cfg_delay).make_call().set_value(value).perform();
+              if (row == 2) id(cfg_delay).make_call().set_value(value).perform();
             };
-            dial.configure("zone", id(cfg_zone).current_option().str());
             dial.bind(6, id(music_binding).state);
             dial.bind(1, id(binding_light).state);
             dial.bind(2, id(binding_fan).state);
@@ -58,14 +56,11 @@ esphome:
 esp32:
   variant: esp32s3
   flash_size: 8MB
-  partitions: ../partitions.csv
   framework:
     type: esp-idf
     components:
       - name: espressif/esp-dsp
         ref: 1.8.2
-    sdkconfig_options:
-      CONFIG_FREERTOS_USE_TRACE_FACILITY: "y"
 
 preferences:
   flash_write_interval: 5s

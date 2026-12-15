@@ -40,16 +40,6 @@ number:
 
 select:
   - platform: template
-    id: cfg_zone
-    name: Time Zone
-    entity_category: config
-    options: [Honolulu, Los Angeles, Denver, Chicago, New York, Sao Paulo, London, Berlin, Cairo, Moscow, Dubai, Karachi, Bangkok, Beijing, Tokyo, Sydney]
-    initial_option: Beijing
-    restore_value: true
-    optimistic: true
-    on_value:
-      - lambda: dial.configure("zone", x);
-  - platform: template
     id: cfg_light
     name: Light dimming
     entity_category: config

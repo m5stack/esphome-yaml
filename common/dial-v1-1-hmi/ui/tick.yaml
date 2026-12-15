@@ -1,9 +1,6 @@
 # M5Dial configuration: ui/tick.yaml
 
 interval:
-  - interval: 30s
-    then:
-      - lambda: dial_report_resources();
   - interval: 16ms
     then:
       - lambda: dial.tick();
