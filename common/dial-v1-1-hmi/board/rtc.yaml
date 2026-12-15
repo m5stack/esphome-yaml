@@ -1,0 +1,13 @@
+# M5Dial configuration: board/rtc.yaml
+
+time:
+  - platform: pcf8563
+    id: dial_rtc
+    i2c_id: dial_bus
+    timezone: Asia/Shanghai
+  - platform: homeassistant
+    id: ha_clock
+    update_interval: 24h
+    timezone: Asia/Shanghai
+    on_time_sync:
+      - pcf8563.write_time: dial_rtc

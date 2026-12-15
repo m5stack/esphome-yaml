@@ -1,0 +1,18 @@
+# M5Dial configuration: ui/layout.yaml
+
+lvgl:
+  displays: [dial_display]
+  touchscreens: [dial_touch]
+  buffer_size: 25%
+  pages:
+    - id: surface
+      text_font: dial_font
+      bg_color: 0x000000
+      scrollable: false
+      widgets:
+        - label: {hidden: true}
+        - image: {src: ic_settings_96, hidden: true}
+        - button: {hidden: true}
+        - arc: {hidden: true}
+        - slider: {hidden: true}
+        - spinner: {arc_length: 75deg, spin_time: 1s, hidden: true}

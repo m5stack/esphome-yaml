@@ -1,0 +1,45 @@
+# M5Dial configuration: services/diagnostics.yaml
+
+debug:
+  update_interval: 15s
+
+sensor:
+  - platform: template
+    name: Minimum free internal heap
+    unit_of_measurement: B
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  - platform: template
+    name: Main task stack headroom
+    unit_of_measurement: B
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return uxTaskGetStackHighWaterMark(nullptr);
+  - platform: template
+    name: Camera task stack headroom
+    unit_of_measurement: B
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return dial_camera.stack_free();
+  - platform: template
+    name: Button task stack headroom
+    unit_of_measurement: B
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return dial_button_capture.stack_free();
+  - platform: template
+    name: Camera buffer memory
+    unit_of_measurement: B
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return dial_camera.buffer_bytes();
+  - platform: template
+    name: Input queue dropped events
+    entity_category: diagnostic
+    update_interval: 15s
+    lambda: return dial_button_capture.dropped();
+  - platform: debug
+    free: {name: Free heap}
+    block: {name: Largest heap block}
+    loop_time: {name: Loop time}

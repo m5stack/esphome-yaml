@@ -1,0 +1,4 @@
+# M5Dial configuration: services/logging.yaml
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG

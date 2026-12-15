@@ -1,0 +1,11 @@
+# M5Dial configuration: board/bus.yaml
+
+i2c:
+  id: dial_bus
+  sda: GPIO11
+  scl: GPIO12
+  frequency: 400kHz
+
+spi:
+  clk_pin: GPIO6
+  mosi_pin: GPIO5

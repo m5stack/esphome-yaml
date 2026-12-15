@@ -1,0 +1,23 @@
+# M5Dial configuration: theme/images.yaml
+
+image:
+  - {platform: file, file: ../assets/ic_settings_96.png, id: ic_settings_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_settings_48.png, id: ic_settings_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_light_96.png, id: ic_light_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_light_48.png, id: ic_light_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/halo_light.png, id: halo_light, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/color_light.png, id: color_light, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_fan_96.png, id: ic_fan_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_fan_48.png, id: ic_fan_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/halo_fan.png, id: halo_fan, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/color_fan.png, id: color_fan, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_ac_96.png, id: ic_ac_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_ac_48.png, id: ic_ac_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_music_96.png, id: ic_music_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_music_48.png, id: ic_music_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_camera_96.png, id: ic_camera_96, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ic_camera_48.png, id: ic_camera_48, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ui_prev_w.png, id: ui_prev_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ui_next_w.png, id: ui_next_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ui_play_w.png, id: ui_play_w, type: RGB565, transparency: alpha_channel}
+  - {platform: file, file: ../assets/ui_pause_w.png, id: ui_pause_w, type: RGB565, transparency: alpha_channel}

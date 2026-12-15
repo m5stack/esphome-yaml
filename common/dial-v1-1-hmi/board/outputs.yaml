@@ -1,0 +1,25 @@
+# M5Dial configuration: board/outputs.yaml
+
+output:
+  - platform: gpio
+    id: power_hold
+    pin: GPIO46
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO9
+    frequency: 44.1kHz
+  - platform: ledc
+    id: buzzer_pwm
+    pin: GPIO3
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: "Backlight"
+    output: backlight_pwm
+    default_transition_length: 0s
+    restore_mode: RESTORE_DEFAULT_ON
+
+rtttl:
+  id: buzzer
+  output: buzzer_pwm

@@ -1,0 +1,71 @@
+# M5Dial configuration: ui/settings.yaml
+
+number:
+  - platform: template
+    id: cfg_brightness
+    name: Screen Brightness
+    entity_category: config
+    min_value: 20
+    max_value: 100
+    step: 5
+    initial_value: 100
+    restore_value: true
+    optimistic: true
+    on_value:
+      - lambda: dial.configure("brightness", x);
+  - platform: template
+    id: cfg_sleep
+    name: Screen Off After
+    entity_category: config
+    min_value: 0
+    max_value: 60
+    step: 1
+    initial_value: 0
+    restore_value: true
+    optimistic: true
+    on_value:
+      - lambda: dial.configure("sleep", x);
+  - platform: template
+    id: cfg_delay
+    name: Screensaver Delay
+    entity_category: config
+    min_value: 5
+    max_value: 59
+    step: 1
+    initial_value: 5
+    restore_value: true
+    optimistic: true
+    on_value:
+      - lambda: dial.configure("delay", x);
+
+select:
+  - platform: template
+    id: cfg_zone
+    name: Time Zone
+    entity_category: config
+    options: [Honolulu, Los Angeles, Denver, Chicago, New York, Sao Paulo, London, Berlin, Cairo, Moscow, Dubai, Karachi, Bangkok, Beijing, Tokyo, Sydney]
+    initial_option: Beijing
+    restore_value: true
+    optimistic: true
+    on_value:
+      - lambda: dial.configure("zone", x);
+  - platform: template
+    id: cfg_light
+    name: Light dimming
+    entity_category: config
+    options: [Auto, Enable, Disable]
+    initial_option: Auto
+    restore_value: true
+    optimistic: true
+    on_value:
+      - lambda: dial.configure("light", x);
+  - platform: template
+    id: cfg_fan
+    name: Fan speed control
+    entity_category: config
+    options: [Auto, Enable, Disable]
+    initial_option: Auto
+    restore_value: true
+    optimistic: true
+    on_value:
+      - lambda: dial.configure("fan", x);

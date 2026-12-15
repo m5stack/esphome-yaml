@@ -1,0 +1,14 @@
+# M5Dial configuration: board/display.yaml
+
+display:
+  - platform: mipi_spi
+    id: dial_display
+    model: GC9A01A
+    cs_pin: GPIO7
+    dc_pin: GPIO4
+    reset_pin: GPIO8
+    invert_colors: true
+    data_rate: 80MHz
+    color_depth: 16
+    update_interval: never
+    auto_clear_enabled: false

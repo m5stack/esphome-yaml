@@ -1,0 +1,24 @@
+# M5Dial v1.1 HMI: shared hardware, services and LVGL configuration.
+esphome:
+  min_version: 2026.11.3
+
+packages:
+  - !include board/core.yaml
+  - !include services/logging.yaml
+  - !include services/network.yaml
+  - !include services/camera.yaml
+  - !include services/diagnostics.yaml
+  - !include board/encoder.yaml
+  - !include ui/tick.yaml
+  - !include board/bus.yaml
+  - !include board/outputs.yaml
+  - !include board/display.yaml
+  - !include board/touch.yaml
+  - !include board/rtc.yaml
+  - !include services/bindings.yaml
+  - !include ui/settings.yaml
+  - !include theme/images.yaml
+  - !include theme/fonts.yaml
+  - !include ui/layout.yaml
+
+# All ESPHome components used here are upstream; no external_components needed.
