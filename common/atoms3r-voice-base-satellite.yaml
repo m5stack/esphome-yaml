@@ -43,7 +43,7 @@ esphome:
   name_add_mac_suffix: true
   project:
     name: m5stack.atoms3r-voice-base-satellite
-    version: 2026.11.0
+    version: 2026.11.3
   min_version: 2026.11.0
   on_boot:
     priority: 375
@@ -63,9 +63,6 @@ esp32:
   cpu_frequency: 240MHz
   framework:
     type: esp-idf
-    components:
-      # esp-sr 2.6.0 still includes compile_register.cmake, which esp-dl removed in 3.3.16.
-      - espressif/esp-dl==3.3.15
     advanced:
       flash_chip: gd
     sdkconfig_options:
@@ -134,7 +131,7 @@ button:
 external_components:
   - source: github://m5stack/esphome@feat-voice-pyramid
     components: [m5_atoms3_voice_ui, lp5562]
-  - source: github://n-IA-hane/esphome-audio-stack@v2026.11.0
+  - source: github://n-IA-hane/esphome-audio-stack@v2026.12.0
     components:
       - esp_audio_stack
       - esp_aec
