@@ -5,12 +5,17 @@ on:
   workflow_dispatch:
     inputs:
       configs:
-        description: "Comma- or newline-separated example config paths; empty builds every target in .ci/firmware-targets.toml"
+        description: "Comma- or newline-separated example config paths; empty builds every target"
         required: false
         default: ""
         type: string
       validation_only:
         description: "Validate YAML without compiling binaries"
+        required: false
+        default: false
+        type: boolean
+      publish:
+        description: "Upload the firmware to the draft release (main only; needs an empty config list and a full compile)"
         required: false
         default: false
         type: boolean
@@ -30,7 +35,8 @@ on:
       - "micro_wake_word/**"
       - "sound/**"
   schedule:
-    # Saturday 02:17 Asia/Hong_Kong. Also catches moving external component branches.
+    # Saturday 02:17 Asia/Hong_Kong: validate (no compile) every target to
+    # catch external component branches that moved under a pinned config.
     - cron: "17 18 * * 5"
 
 permissions:
@@ -38,7 +44,7 @@ permissions:
 
 concurrency:
   # One run per ref. A newer PR push replaces the older run; main, schedule
-  # and manual runs queue so a release build is never cancelled. Caches are
+  # and manual runs queue so a publishing run is never cancelled. Caches are
   # per runner, so separate runners build in parallel without sharing state.
   group: firmware-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -75,36 +81,25 @@ jobs:
       - name: Discover firmware configs
         id: discover
         env:
+          SET: firmware
           EVENT_NAME: ${{ github.event_name }}
           REQUESTED_CONFIGS: ${{ inputs.configs }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          args=(--github-output "$GITHUB_OUTPUT")
-          if [[ -n "${REQUESTED_CONFIGS:-}" ]]; then
-            args+=(--requested "$REQUESTED_CONFIGS")
-          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
-            args+=(--changed-from "$BASE_SHA" --changed-to "$HEAD_SHA")
-          fi
-          python3 .ci/scripts/firmware_ci.py discover --set firmware "${args[@]}"
+          # Pull requests build what changed against the base; pushes to main
+          # build what changed in the push. Manual and scheduled runs take
+          # every target (or the requested ones).
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: .ci/scripts/discover_targets.sh
 
       - name: Discover example compile checks
         id: discover-examples
         env:
+          SET: examples
           EVENT_NAME: ${{ github.event_name }}
           REQUESTED_CONFIGS: ${{ inputs.configs }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          args=(--github-output "$GITHUB_OUTPUT")
-          if [[ -n "${REQUESTED_CONFIGS:-}" ]]; then
-            args+=(--requested "$REQUESTED_CONFIGS")
-          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
-            args+=(--changed-from "$BASE_SHA" --changed-to "$HEAD_SHA")
-          fi
-          python3 .ci/scripts/firmware_ci.py discover --set examples "${args[@]}"
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: .ci/scripts/discover_targets.sh
 
   build:
     name: ${{ matrix.asset || matrix.path }}
@@ -120,7 +115,7 @@ jobs:
       ASSET: ${{ matrix.asset }}
       TITLE: ${{ matrix.title }}
       ESPHOME_IMAGE: ${{ needs.prepare.outputs.image }}
-      VALIDATION_ONLY: ${{ inputs.validation_only && 'true' || 'false' }}
+      VALIDATION_ONLY: ${{ (inputs.validation_only || github.event_name == 'schedule') && 'true' || 'false' }}
     steps:
       - name: Check runner
         run: |
@@ -263,7 +258,7 @@ jobs:
     env:
       CONFIG_PATH: ${{ matrix.path }}
       ESPHOME_IMAGE: ${{ needs.prepare.outputs.image }}
-      VALIDATION_ONLY: ${{ inputs.validation_only && 'true' || 'false' }}
+      VALIDATION_ONLY: ${{ (inputs.validation_only || github.event_name == 'schedule') && 'true' || 'false' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7.0.1
@@ -329,13 +324,13 @@ jobs:
 
   release:
     name: Upload draft release
-    # Publish only a complete default-target build from main. Pull requests,
-    # validation-only runs, custom subsets, and non-main dispatches never
-    # create or modify a release.
+    # Publishing is a manual step: a dispatch on main with publish set, no
+    # config subset and a full compile. Pull requests, pushes and scheduled
+    # runs only build and keep the binaries as run artifacts.
     needs:
       - prepare
       - build
-    if: ${{ always() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.count != '0' && github.repository == 'm5stack/esphome-yaml' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || (inputs.configs == '' && !inputs.validation_only)) }}
+    if: ${{ always() && needs.prepare.result == 'success' && needs.build.result == 'success' && needs.prepare.outputs.count != '0' && github.repository == 'm5stack/esphome-yaml' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish && inputs.configs == '' && !inputs.validation_only }}
     runs-on: [self-hosted, linux, esphome-docker]
     timeout-minutes: 20
     permissions:

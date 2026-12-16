@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import lzma
+import os
 import re
 import shutil
 import subprocess
@@ -22,25 +23,40 @@ TARGETS_FILE = REPO_ROOT / ".ci/firmware-targets.toml"
 COMPILE_TARGETS_FILE = REPO_ROOT / ".ci/compile-targets.toml"
 DOCKERFILE = REPO_ROOT / ".ci/docker/Dockerfile"
 
-RELEVANT_PREFIXES = (
-    ".ci/",
-    ".github/workflows/firmware.yml",
-    "common/",
-    "components/",
-    "configs/",
-    "examples/",
-    "img/",
-    "micro_wake_word/",
-    "sound/",
+# Changes that alter how every config is built: the pinned ESPHome image
+# (bumped by Dependabot) and the container wrapper. Anything else rebuilds
+# only the targets that depend on a changed file.
+FULL_REBUILD_PATHS = (
+    ".ci/docker/",
+    ".ci/scripts/esphome_docker.sh",
 )
 
-COMPILE_INFRA_PATHS = (
-    ".ci/compile-targets.toml",
-    ".ci/scripts/",
-    ".ci/docker/",
-    ".github/workflows/firmware.yml",
-    "common/hosts/",
+# Relative file references in YAML and C/C++ sources: !include, packages
+# file:, esphome includes:, #include "..." and asset paths.
+LOCAL_REF_RE = re.compile(
+    r"(?<![\w/:.${}-])((?:\.{1,2}/)*[\w${}.-]+(?:/[\w${}.-]+)*"
+    r"\.(?:ya?ml|h|hpp|c|cpp|png|jpe?g|gif|svg|ttf|otf|bin|json|tflite|flac|wav|mp3|eaf))"
+    r"(?![\w/.-])"
 )
+INCLUDE_DIR_RE = re.compile(r"!include_dir_\w+\s+[\"']?([^\s\"'#]+)")
+# References back to this repository on GitHub, which ESPHome downloads from
+# main: deprecated components/, assets under img/ and sound/, remote packages.
+SELF_REF_RE = re.compile(
+    r"(?:github:(?://)?m5stack/esphome-yaml/"
+    r"|https://raw\.githubusercontent\.com/m5stack/esphome-yaml/(?:refs/heads/)?main/"
+    r"|https://github\.com/m5stack/esphome-yaml/raw/(?:refs/heads/)?main/)"
+    r"([\w${}./-]+)"
+)
+# A local external_components source or other directory reference.
+LOCAL_DIR_RE = re.compile(r"^\s*path:\s*[\"']?(\.{1,2}/[^\s\"'#]+)", re.MULTILINE)
+# Changes to the CI pipeline that do not change any firmware. When nothing
+# else is affected, one target is still built to exercise the workflow.
+SMOKE_PATHS = (
+    ".github/workflows/firmware.yml",
+    ".ci/scripts/firmware_ci.py",
+    ".ci/scripts/release_assets.py",
+)
+TEXT_SUFFIXES = {".yaml", ".yml", ".h", ".hpp", ".c", ".cpp"}
 
 ASSET_RE = re.compile(r"[a-z0-9][a-z0-9._-]*[a-z0-9]")
 IMAGE_RE = re.compile(
@@ -195,9 +211,115 @@ def example_asset(config: str) -> str:
     return fallback_asset(config, prefix="example")
 
 
-def has_firmware_changes(base: str, head: str) -> bool:
-    changed = git("diff", "--name-only", "--diff-filter=ACMRTUXBD", base, head)
-    return any(path.startswith(RELEVANT_PREFIXES) for path in changed.splitlines())
+def changed_paths(base: str, head: str) -> set[str]:
+    return set(
+        # Three dots: changes on head since it forked from base, so commits
+        # that landed on main after a PR branched do not count as its own.
+        git("diff", "--name-only", "--no-renames", f"{base}...{head}").splitlines()
+    )
+
+
+def resolve_ref(source: str, ref: str, config_dir: str) -> set[str]:
+    """Repository paths a relative reference in `source` may point to.
+
+    ESPHome resolves most paths against the including file and some against
+    the top-level config, so both are kept. ${substitutions} match any name.
+    """
+    found: set[str] = set()
+    for base in {str(Path(source).parent), config_dir}:
+        joined = os.path.normpath(os.path.join(base, ref))
+        if joined.startswith(".."):
+            continue
+        if "${" in joined:
+            pattern = re.sub(r"\$\{[^}]*\}", "*", joined)
+            found.update(
+                path.relative_to(REPO_ROOT).as_posix() for path in REPO_ROOT.glob(pattern)
+            )
+        else:
+            found.add(Path(joined).as_posix())
+    return found
+
+
+def config_dependencies(config: str) -> tuple[set[str], set[str]]:
+    """Files and directory prefixes the config reads from this repository.
+
+    Follows !include, packages file:, esphome includes:, #include "..." and
+    asset paths transitively, plus references back to this repository on
+    GitHub (deprecated components/, img/, sound/), which resolve to main.
+    Errs on the side of extra dependencies: a false match only adds a build.
+    """
+    config_dir = str(Path(config).parent)
+    files: set[str] = set()
+    prefixes: set[str] = set()
+    pending = [config]
+    while pending:
+        source = pending.pop()
+        if source in files:
+            continue
+        files.add(source)
+        path = REPO_ROOT / source
+        if path.suffix not in TEXT_SUFFIXES or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for match in SELF_REF_RE.finditer(text):
+            prefixes.add(match[1].split("$", 1)[0].rstrip("/"))
+        text = SELF_REF_RE.sub("", re.sub(r"[a-z]+://\S+", "", text))
+        for ref in LOCAL_REF_RE.findall(text):
+            pending.extend(resolve_ref(source, ref, config_dir))
+        for ref in INCLUDE_DIR_RE.findall(text) + LOCAL_DIR_RE.findall(text):
+            for found in resolve_ref(source, ref, config_dir):
+                prefixes.add(found.rstrip("/"))
+                pending.extend(
+                    p.relative_to(REPO_ROOT).as_posix()
+                    for p in (REPO_ROOT / found).rglob("*")
+                    if p.is_file()
+                )
+    return files, {prefix for prefix in prefixes if prefix}
+
+
+def depends_on(config: str, changed: set[str]) -> bool:
+    files, prefixes = config_dependencies(config)
+    return bool(files & changed) or any(
+        path == prefix or path.startswith(prefix + "/")
+        for path in changed
+        for prefix in prefixes
+    )
+
+
+def changed_entries(table: Path, key: str, base: str, head: str) -> set[str]:
+    """Configs whose entry in a target table was added or edited from base to head."""
+    relative = table.relative_to(REPO_ROOT).as_posix()
+
+    def entries(rev: str) -> dict:
+        try:
+            data = tomllib.loads(git("show", f"{rev}:{relative}"))
+        except subprocess.CalledProcessError:
+            data = {}
+        return {entry.get("config"): entry for entry in data.get(key, [])}
+
+    before, after = entries(base), entries(head)
+    return {config for config, entry in after.items() if before.get(config) != entry}
+
+
+def select_changed(targets: list[dict], target_set: str, base: str, head: str) -> list[dict]:
+    """Targets affected by the changes between base and head."""
+    buildable = [target for target in targets if target["build"]]
+    changed = changed_paths(base, head)
+    if any(path.startswith(FULL_REBUILD_PATHS) for path in changed):
+        print("ESPHome image or container wrapper changed: rebuilding every target.")
+        return buildable
+    table, key = (
+        (TARGETS_FILE, "firmware") if target_set == "firmware" else (COMPILE_TARGETS_FILE, "example")
+    )
+    selected = [target for target in buildable if depends_on(target["config"], changed)]
+    if table.relative_to(REPO_ROOT).as_posix() in changed:
+        edited = changed_entries(table, key, base, head)
+        selected += [target for target in buildable if target["config"] in edited]
+    if not selected and any(path in SMOKE_PATHS for path in changed) and buildable:
+        # The pipeline itself changed: prove it still works on one target.
+        print(f"CI pipeline changed: smoke build of {buildable[0]['config']}.")
+        selected = buildable[:1]
+    return selected
 
 
 def matrix_id(config: str) -> str:
@@ -237,33 +359,7 @@ def discover(args: argparse.Namespace) -> None:
                 }
             )
     elif args.changed_from and args.changed_to:
-        changed = set(
-            git(
-                "diff",
-                "--name-only",
-                "--diff-filter=ACMRTUXBD",
-                args.changed_from,
-                args.changed_to,
-            ).splitlines()
-        )
-        if target_set == "examples":
-            full_set_changed = any(
-                changed_path == prefix or changed_path.startswith(prefix)
-                for changed_path in changed
-                for prefix in COMPILE_INFRA_PATHS
-            )
-            if full_set_changed:
-                selected = [target for target in targets if target["build"]]
-            else:
-                selected = [
-                    target
-                    for target in targets
-                    if target["build"] and target["config"] in changed
-                ]
-        elif not has_firmware_changes(args.changed_from, args.changed_to):
-            selected = []
-        else:
-            selected = [target for target in targets if target["build"]]
+        selected = select_changed(targets, target_set, args.changed_from, args.changed_to)
     else:
         selected = [target for target in targets if target["build"]]
 
