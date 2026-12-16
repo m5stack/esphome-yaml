@@ -53,6 +53,14 @@ script:
             return;
           }
 
+          // esp32_camera setup() calls set_agc_gain(agc_value = 0), and the
+          // GC0308 driver writes that to GLOBAL_GAIN (page 0, 0x50) as 0,
+          // which keeps every frame black. Restore the vendor init value 0x14.
+          if (s->set_reg(s, 0xfe, 0xff, 0x00) != 0 ||
+              s->set_reg(s, 0x50, 0xff, 0x14) != 0) {
+            ESP_LOGW("cam_ctl", "GC0308 rejected the global gain");
+          }
+
           s->set_contrast(s, static_cast<int>(id(cam_contrast).state));
           s->set_saturation(s, static_cast<int>(id(cam_saturation).state));
           s->set_sharpness(s, static_cast<int>(id(cam_sharpness).state));
