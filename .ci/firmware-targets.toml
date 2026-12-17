@@ -56,6 +56,11 @@ asset = "m5stack-tab5-hmi"
 title = "Tab5 HMI"
 
 [[firmware]]
+config = "examples/kit/atoms3u.factory.yaml"
+asset = "m5stack-atoms3u"
+title = "M5Stack AtomS3U"
+
+[[firmware]]
 config = "examples/kit/air-quality-v1-rev1.factory.yaml"
 asset = "m5stack-air-quality-kit-v1.1"
 title = "Air Quality Kit V1.1"
@@ -71,8 +76,6 @@ build = false
 config = "examples/kit/powerhub.factory.yaml"
 asset = "m5stack-powerhub"
 title = "PowerHub"
-# Not verified on the pinned ESPHome release yet.
-build = false
 
 [[firmware]]
 config = "examples/kit/stamplc.factory.yaml"
@@ -90,6 +93,11 @@ title = "CoreS3 BSP"
 config = "examples/kit/stackchan-bsp.factory.yaml"
 asset = "m5stack-stackchan-bsp"
 title = "StackChan BSP"
+
+[[firmware]]
+config = "examples/kit/station-bat.factory.yaml"
+asset = "m5stack-station-bat"
+title = "M5Station Battery"
 
 [[firmware]]
 config = "examples/voice-assistant/atom-voices3r-satellite.factory.yaml"
