@@ -45,8 +45,8 @@ esphome:
   name_add_mac_suffix: true
   project:
     name: m5stack.atoms3r-voice-pyramid-satellite
-    version: 2026.11.3
-  min_version: 2026.11.0
+    version: 2026.12.1
+  min_version: 2026.12.0
   on_boot:
     priority: 500
     then:
@@ -150,7 +150,7 @@ external_components:
   - source: github://m5stack/esphome@feat-voice-pyramid
     components: [m5_voice_pyramid_kit, aw87559, si5351, m5_atoms3_voice_ui]
     refresh: 0s
-  - source: github://n-IA-hane/esphome-audio-stack@v2026.12.0
+  - source: github://n-IA-hane/esphome-audio-stack@v2026.12.1
     components:
       - esp_audio_stack
       - esp_aec
