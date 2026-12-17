@@ -957,6 +957,7 @@ switch:
 
 display:
   - platform: mipi_spi
+    id: m5cores3_lcd
     model: M5CORE
     dc_pin: GPIO35
     reset_pin:
