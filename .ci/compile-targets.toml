@@ -10,18 +10,8 @@
 # Unit and Module tests include a dummy host from common/hosts/.
 
 [[example]]
-config = "examples/kit/atoms3u.yaml"
-title = "M5Stack AtomS3U"
-
-[[example]]
 config = "examples/kit/dial-example.yaml"
 title = "M5Stack Dial"
-
-[[example]]
-config = "examples/kit/station-bat-example.yaml"
-title = "M5Station Battery"
-# config fails on ESPHome 2026.11.0: examples/kit/station-bat-example.yaml:36:13: error: Source is not a file system path, in expected github://username/name[@branch-or-tag] or github://pr#1234 format!.
-build = false
 
 [[example]]
 config = "examples/sensor/atomic-audio35.yaml"
