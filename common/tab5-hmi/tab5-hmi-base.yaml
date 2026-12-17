@@ -8,7 +8,7 @@ substitutions:
   log_level: INFO
 
 esphome:
-  min_version: 2026.11.0
+  min_version: 2026.12.0
 
 packages:
   - !include board/display/${display_variant}.yaml
@@ -41,5 +41,5 @@ external_components:
   - source: github://m5stack/esphome@feat-md3-widget
     components: [material_design3]
   # Shared I2S bus for the ES7210 and ES8388 with echo cancellation; not upstream.
-  - source: github://n-IA-hane/esphome-audio-stack@v2026.11.0
+  - source: github://n-IA-hane/esphome-audio-stack@v2026.12.1
     components: [esp_audio_stack, esp_aec]
