@@ -1,0 +1,298 @@
+esphome:
+  min_version: 2026.12.0
+  name: powerhub
+  friendly_name: M5Stack PowerHub
+  name_add_mac_suffix: true
+  on_boot:
+    priority: 250
+    then:
+      - m5_powerhub.read_time: powerhub_rtc
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: DEBUG
+
+wifi:
+  ap:
+
+captive_portal:
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+i2c:
+  sda:
+    number: GPIO45
+    ignore_strapping_warning: true
+  scl: GPIO48
+
+uart:
+  - id: rs485_bus
+    tx_pin: GPIO8
+    rx_pin: GPIO17
+    baud_rate: 115200
+  - id: can_bus
+    tx_pin: GPIO39
+    rx_pin: GPIO40
+    baud_rate: 115200
+
+external_components:
+  # The STM32 PowerHub protocol is only available in the M5Stack fork.
+  - source: github://m5stack/esphome@feat-powerhub
+    components: [m5_powerhub]
+
+m5_powerhub:
+
+time:
+  - platform: m5_powerhub
+    id: powerhub_rtc
+    update_interval: never
+  - platform: homeassistant
+    on_time_sync:
+      - m5_powerhub.write_time: powerhub_rtc
+
+binary_sensor:
+  - platform: gpio
+    name: "USER Button"
+    id: usr_sw2_binary_sensor
+    pin:
+      number: GPIO11
+      inverted: true
+  - platform: m5_powerhub
+    button:
+      name: "Top PMU Button"
+
+text_sensor:
+  - platform: m5_powerhub
+    charge_status:
+      name: "Battery Charge Status"
+      id: bat_charge_status_text_sensor
+      on_value:
+        - if:
+            condition:
+              lambda: return x == "Charging";
+            then:
+              - light.turn_on:
+                  id: led_bat_charge
+                  brightness: 90%
+                  red: 0%
+                  green: 100%
+                  blue: 0%
+                  effect: Slow Pulse
+            else:
+              - light.turn_off: led_bat_charge
+    vin_status:
+      name: "External Input Power Status"
+      id: ext_vin_status_text_sensor
+
+sensor:
+  - platform: m5_powerhub
+    battery_voltage:
+      name: "Battery Voltage"
+      id: bat_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    battery_current:
+      name: "Battery Current"
+      id: bat_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    grove_red_voltage:
+      name: "Port.A Voltage"
+      id: grove_red_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    grove_red_current:
+      name: "Port.A Current"
+      id: grove_red_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    grove_blue_voltage:
+      name: "Port.C Voltage"
+      id: grove_blue_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    grove_blue_current:
+      name: "Port.C Current"
+      id: grove_blue_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    can_voltage:
+      name: "CAN Voltage"
+      id: can_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    can_current:
+      name: "CAN Current"
+      id: can_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    rs485_voltage:
+      name: "RS485 Voltage"
+      id: rs485_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    rs485_current:
+      name: "RS485 Current"
+      id: rs485_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    usb_voltage:
+      name: "USB Voltage"
+      id: usb_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    usb_current:
+      name: "USB Current"
+      id: usb_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+
+switch:
+  - platform: m5_powerhub
+    channel: LED
+    name: "LED Power"
+    id: led_pwr_switch
+    restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: m5_powerhub
+    channel: USB
+    name: "USB Power"
+    id: usb_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_usb_a
+          brightness: 90%
+      - light.turn_on:
+          id: led_usb_c
+          brightness: 90%
+    on_turn_off:
+      - light.turn_off:
+          id: led_usb_a
+      - light.turn_off:
+          id: led_usb_c
+
+  - platform: m5_powerhub
+    channel: GROVE_RED
+    name: "Port.A Power"
+    id: grove_red_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_grove_red
+          brightness: 90%
+    on_turn_off:
+      - light.turn_off:
+          id: led_grove_red
+
+  - platform: m5_powerhub
+    channel: GROVE_BLUE
+    name: "Port.C Power"
+    id: grove_blue_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_grove_blue
+          brightness: 90%
+    on_turn_off:
+      - light.turn_off:
+          id: led_grove_blue
+
+  - platform: m5_powerhub
+    channel: RS485_CAN
+    name: "RS485&CAN Power"
+    id: rs485_can_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_rs485_can
+          brightness: 90%
+    on_turn_off:
+      - light.turn_off:
+          id: led_rs485_can
+
+  - platform: m5_powerhub
+    channel: CHARGE
+    name: "Charge Power"
+    id: charge_pwr_switch
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: m5_powerhub
+    channel: VAMETER
+    name: "VAMeter Power"
+    id: vameter_pwr_switch
+    restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: m5_powerhub
+    channel: RS485_CAN_DIRECTION
+    name: "RS485 CAN Direction"
+    id: rs485_can_dir
+
+select:
+  - platform: m5_powerhub
+    usb_mode:
+      name: "USB Mode"
+      id: usb_mode_select
+
+number:
+  - platform: m5_powerhub
+    rs485_can_output_voltage:
+      name: "RS485&CAN Output Voltage"
+      mode: "box"
+    rs485_can_current_limit:
+      name: "RS485&CAN Output Current Limit"
+      mode: "box"
+
+light:
+  - platform: m5_powerhub
+    channel: USB_A
+    name: "USB A Light"
+    id: led_usb_a
+
+  - platform: m5_powerhub
+    channel: USB_C
+    name: "USB C Light"
+    id: led_usb_c
+
+  - platform: m5_powerhub
+    channel: GROVE_BLUE
+    name: "Port.C Light"
+    id: led_grove_blue
+
+  - platform: m5_powerhub
+    channel: GROVE_RED
+    name: "Port.A Light"
+    id: led_grove_red
+
+  - platform: m5_powerhub
+    channel: RS485_CAN
+    name: "RS485&CAN Light"
+    id: led_rs485_can
+
+  - platform: m5_powerhub
+    channel: CHARGE
+    name: "Battery Charge Light"
+    id: led_bat_charge
+    effects:
+      - pulse:
+          name: "Slow Pulse"
+          transition_length: 500ms
+          update_interval: 2s
+
+  - platform: m5_powerhub
+    channel: POWER_LEFT
+    name: "Power L Light"
+    id: led_pwr_l
+
+  - platform: m5_powerhub
+    channel: POWER_RIGHT
+    name: "Power R Light"
+    id: led_pwr_r
