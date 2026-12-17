@@ -1,17 +1,38 @@
+substitutions:
+  # B ports have one bidirectional pin and one input-only pin each.
+  port_b1_io: GPIO25
+  port_b1_in: GPIO35
+  port_b2_io: GPIO26
+  port_b2_in: GPIO36
+  # Match the attached UART units.
+  port_c1_baud: "9600"
+  port_c2_baud: "9600"
+
 esphome:
-  min_version: 2026.11.0
+  min_version: 2026.12.0
   name: station-bat
   friendly_name: station-bat
   name_add_mac_suffix: true
   on_boot:
-    - priority: 600
+    - priority: 550
       then:
         - bm8563.read_time:
 
 esp32:
-  board: esp32dev
+  variant: esp32
+  flash_size: 16MB
+  cpu_frequency: 240MHz
   framework:
     type: esp-idf
+    advanced:
+      # SRAM1 provides IRAM headroom for Wi-Fi and lwIP on ESP32 rev3+.
+      sram1_as_iram: true
+      minimum_chip_revision: 3.0
+      adc_oneshot_in_iram: true
+    sdkconfig_options:
+      CONFIG_ESP_WIFI_IRAM_OPT: "y"
+      CONFIG_ESP_WIFI_RX_IRAM_OPT: "y"
+      CONFIG_LWIP_IRAM_OPTIMIZATION: "y"
 
 logger:
 
@@ -21,26 +42,60 @@ api:
 ota:
   - platform: esphome
 
-provisioning:
-  timeout: 15min
-
 wifi:
   ap:
-    ssid: "Station-Bat Fallback Hotspot"
-
-improv_serial:
-improv_ble:
-  authorizer: none
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
-    components: [m5station_axp192]
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp_base, axp192, regulator]
     refresh: 0s
 
 i2c:
   - id: i2c_bus
     sda: GPIO21
     scl: GPIO22
+    frequency: 400kHz
+  # A1 and A2 share both signals and the power enable.
+  - id: port_a
+    sda: GPIO32
+    scl: GPIO33
+    scan: false
+
+uart:
+  - id: port_c1
+    tx_pin: GPIO14
+    rx_pin: GPIO13
+    baud_rate: ${port_c1_baud}
+  - id: port_c2
+    tx_pin: GPIO17
+    rx_pin: GPIO16
+    baud_rate: ${port_c2_baud}
+
+axp192:
+  id: pmu
+  i2c_id: i2c_bus
+  address: 0x34
+
+regulator:
+  - platform: axp192
+    boot_on: true
+    rails:
+      - id: mcu_vdd
+        rail: DCDC1
+        voltage: 3350mV
+      - id: boost_5v
+        rail: EXTEN
+      # Station v1.3 pulls the five Grove enables up to LDO2.
+      - id: grove_pullup
+        rail: LDO2
+        voltage: 3300mV
+
+output:
+  - platform: axp192
+    id: backlight_voltage
+    rail: LDO3
+    min_voltage: 1800
+    max_voltage: 2800
 
 spi:
   clk_pin: GPIO18
@@ -71,14 +126,37 @@ sensor:
       id: imu_temp
     update_interval: 5s
 
-  - platform: m5station_axp192
-    id: pmu
-    i2c_id: i2c_bus
-    battery_level:
-      name: "M5Station Battery Level"
-      id: bat_level
-    update_interval: 60s
-    brightness: 0.8
+  - platform: axp192
+    battery_voltage:
+      name: Battery Voltage
+      id: bat_voltage
+    battery_charge_current:
+      name: Battery Charge Current
+    battery_discharge_current:
+      name: Battery Discharge Current
+
+  # M5Station AXP192::GetBatteryLevel estimates charge from cell voltage.
+  - platform: copy
+    source_id: bat_voltage
+    name: M5Station Battery Level
+    id: bat_level
+    device_class: battery
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    filters:
+      - lambda: |-
+          return x < 3.248088f ? 0.0f : std::min(100.0f, (x - 3.120712f) * 100.0f);
+
+  # INA199A1 gain 50 across R44 (10 mOhm) gives 0.5 V/A.
+  - platform: adc
+    pin: GPIO34
+    name: USB Current
+    attenuation: auto
+    device_class: current
+    unit_of_measurement: A
+    update_interval: 5s
+    filters:
+      - multiply: 2
 
   - platform: ina3221
     id: ina1
@@ -158,18 +236,45 @@ binary_sensor:
       inverted: true
 
 switch:
-  - platform: template
-    name: "LCD Backlight"
-    id: lcd_backlight
-    lambda: |-
-      return true;
+  - platform: gpio
+    name: Port A1 and A2 Power
     restore_mode: ALWAYS_ON
-    turn_on_action:
-      - lambda: |-
-          id(pmu).set_backlight(true);
-    turn_off_action:
-      - lambda: |-
-          id(pmu).set_backlight(false);
+    pin:
+      axp192: pmu
+      number: 0
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port B1 Power
+    restore_mode: ALWAYS_ON
+    pin:
+      axp192: pmu
+      number: 1
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port B2 Power
+    restore_mode: ALWAYS_ON
+    pin:
+      axp192: pmu
+      number: 2
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port C1 Power
+    restore_mode: ALWAYS_ON
+    pin:
+      axp192: pmu
+      number: 3
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port C2 Power
+    restore_mode: ALWAYS_ON
+    pin:
+      axp192: pmu
+      number: 4
+      mode: OUTPUT
 
   - platform: gpio
     name: "USB Power"
@@ -237,7 +342,7 @@ display:
       if (!isnan(id(bat_level).state))
         snprintf(bat_buf, sizeof(bat_buf), "%3.0f%%", id(bat_level).state);
       else
-        snprintf(bat_buf, sizeof(bat_buf), "--%");
+        snprintf(bat_buf, sizeof(bat_buf), "--%%");
       it.print(185, 3, id(font_hdr), G_DIM, "BAT");
       it.print(207, 1, id(font_med), GREEN, bat_buf);
 
@@ -330,6 +435,7 @@ display:
 time:
   - platform: bm8563
     id: bm8563_time
+    i2c_id: i2c_bus
     update_interval: never
 
   - platform: homeassistant
@@ -339,9 +445,16 @@ time:
         - bm8563.write_time:
 
 light:
+  - platform: monochromatic
+    id: lcd_backlight
+    name: LCD Backlight
+    output: backlight_voltage
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s
+
   - platform: esp32_rmt_led_strip
     channel_colors: GRB
     pin: GPIO4
     num_leds: 7
-    chipset: ws2812
-    name: "My Light"
+    chipset: SK6812
+    name: "RGB Strip"
