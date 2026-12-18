@@ -14,6 +14,19 @@ esphome:
   friendly_name: station-bat
   name_add_mac_suffix: true
   on_boot:
+    # After the PMIC and before the key timing selects, apply M5Station defaults.
+    - priority: 850
+      then:
+        - lambda: |-
+            if (id(pmu).is_failed()) return;
+            if (!id(pmu).write_byte(0x32, 0x46))
+              ESP_LOGW("station", "Battery detection setup failed");
+            if (!id(pmu).write_byte(0x39, 0xFC))
+              ESP_LOGW("station", "Charge temperature threshold setup failed");
+            // The timing selects leave PEK control bits 3 and 2 untouched.
+            uint8_t pek;
+            if (!id(pmu).read_byte(0x36, &pek) || !id(pmu).write_byte(0x36, pek | 0x0C))
+              ESP_LOGW("station", "Power key setup failed");
     - priority: 550
       then:
         - bm8563.read_time:
@@ -76,6 +89,21 @@ axp192:
   i2c_id: i2c_bus
   address: 0x34
 
+select:
+  - platform: axp192
+    power_key_on_time:
+      id: station_key_on_time
+      internal: true
+      initial_option: 512ms
+    power_key_long_press:
+      id: station_key_long_press
+      internal: true
+      initial_option: 1s
+    power_key_off_time:
+      id: station_key_off_time
+      internal: true
+      initial_option: 4s
+
 regulator:
   - platform: axp192
     boot_on: true
@@ -130,22 +158,13 @@ sensor:
     battery_voltage:
       name: Battery Voltage
       id: bat_voltage
+    battery_level:
+      name: M5Station Battery Level
+      id: bat_level
     battery_charge_current:
       name: Battery Charge Current
     battery_discharge_current:
       name: Battery Discharge Current
-
-  # M5Station AXP192::GetBatteryLevel estimates charge from cell voltage.
-  - platform: copy
-    source_id: bat_voltage
-    name: M5Station Battery Level
-    id: bat_level
-    device_class: battery
-    unit_of_measurement: "%"
-    accuracy_decimals: 0
-    filters:
-      - lambda: |-
-          return x < 3.248088f ? 0.0f : std::min(100.0f, (x - 3.120712f) * 100.0f);
 
   # INA199A1 gain 50 across R44 (10 mOhm) gives 0.5 V/A.
   - platform: adc
