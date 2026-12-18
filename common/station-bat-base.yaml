@@ -1,4 +1,6 @@
 substitutions:
+  # Measured no-load current shift (A) when U10 raises the INA199 inputs to 5 V.
+  usb_on_offset_a: "0.045"
   # B ports have one bidirectional pin and one input-only pin each.
   port_b1_io: GPIO25
   port_b1_in: GPIO35
@@ -11,7 +13,7 @@ substitutions:
 esphome:
   min_version: 2026.12.0
   name: station-bat
-  friendly_name: station-bat
+  friendly_name: M5Stack Station-BAT
   name_add_mac_suffix: true
   on_boot:
     # After the PMIC and before the key timing selects, apply M5Station defaults.
@@ -27,9 +29,20 @@ esphome:
             uint8_t pek;
             if (!id(pmu).read_byte(0x36, &pek) || !id(pmu).write_byte(0x36, pek | 0x0C))
               ESP_LOGW("station", "Power key setup failed");
+    # R54/R55 bias INA199 REF at half MCU_VDD. Sample before USB power restores.
+    - priority: 590
+      then:
+        - lambda: |-
+            id(usb_zero_v) = id(usb_current).sample();
+            ESP_LOGI("station", "USB-A current zero: %.3f V", id(usb_zero_v));
     - priority: 550
       then:
         - bm8563.read_time:
+
+globals:
+  - id: usb_zero_v
+    type: float
+    initial_value: 'NAN'
 
 esp32:
   variant: esp32
@@ -119,6 +132,16 @@ regulator:
         voltage: 3300mV
 
 output:
+  - platform: gpio
+    id: usb_enable
+    pin:
+      # U10 EN is active high. Keep input enabled for pad readback.
+      number: GPIO12
+      mode:
+        input: true
+        output: true
+      ignore_strapping_warning: true
+
   - platform: axp192
     id: backlight_voltage
     rail: LDO3
@@ -135,20 +158,26 @@ sensor:
   - platform: mpu6886
     i2c_id: i2c_bus
     accel_x:
+      icon: mdi:axis-x-arrow
       name: "MPU6886 Accel X"
       id: imu_ax
     accel_y:
+      icon: mdi:axis-y-arrow
       name: "MPU6886 Accel Y"
       id: imu_ay
     accel_z:
-      name: "MPU6886 Accel z"
+      icon: mdi:axis-z-arrow
+      name: "MPU6886 Accel Z"
       id: imu_az
     gyro_x:
+      icon: mdi:axis-x-rotate-clockwise
       name: "MPU6886 Gyro X"
     gyro_y:
+      icon: mdi:axis-y-rotate-clockwise
       name: "MPU6886 Gyro Y"
     gyro_z:
-      name: "MPU6886 Gyro z"
+      icon: mdi:axis-z-rotate-clockwise
+      name: "MPU6886 Gyro Z"
     temperature:
       name: "MPU6886 Temperature"
       id: imu_temp
@@ -169,13 +198,20 @@ sensor:
   # INA199A1 gain 50 across R44 (10 mOhm) gives 0.5 V/A.
   - platform: adc
     pin: GPIO34
+    id: usb_current
     name: USB Current
-    attenuation: auto
+    attenuation: 12db
+    samples: 5
+    sampling_mode: avg
+    accuracy_decimals: 3
     device_class: current
     unit_of_measurement: A
-    update_interval: 5s
+    update_interval: 1s
     filters:
-      - multiply: 2
+      - lambda: |-
+          const float bias = id(usb_power).state ? ${usb_on_offset_a}f : 0.0f;
+          const float amps = (x - id(usb_zero_v)) * 2.0f - bias;
+          return fabsf(amps) < 0.010f ? 0.0f : amps;
 
   - platform: ina3221
     id: ina1
@@ -238,6 +274,14 @@ sensor:
         id: i_c2
 
 binary_sensor:
+  - platform: axp192
+    battery_present:
+      name: Battery Present
+    battery_charging:
+      name: Battery Charging
+    battery_discharging:
+      name: Battery Discharging
+
   - platform: gpio
     name: "Button1"
     pin:
@@ -255,9 +299,25 @@ binary_sensor:
       inverted: true
 
 switch:
+  - platform: axp192
+    charging:
+      name: Battery Charging Enabled
+      restore_mode: RESTORE_DEFAULT_ON
+
+  # Restore ports after the indicator lights have initialized.
   - platform: gpio
     name: Port A1 and A2 Power
-    restore_mode: ALWAYS_ON
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_a
+          brightness: 30%
+          red: 0%
+          green: 90%
+          blue: 40%
+    on_turn_off:
+      - light.turn_off: led_a
     pin:
       axp192: pmu
       number: 0
@@ -265,7 +325,17 @@ switch:
 
   - platform: gpio
     name: Port B1 Power
-    restore_mode: ALWAYS_ON
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_b1
+          brightness: 30%
+          red: 0%
+          green: 55%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off: led_b1
     pin:
       axp192: pmu
       number: 1
@@ -273,7 +343,17 @@ switch:
 
   - platform: gpio
     name: Port B2 Power
-    restore_mode: ALWAYS_ON
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_b2
+          brightness: 30%
+          red: 0%
+          green: 55%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off: led_b2
     pin:
       axp192: pmu
       number: 2
@@ -281,7 +361,17 @@ switch:
 
   - platform: gpio
     name: Port C1 Power
-    restore_mode: ALWAYS_ON
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_c1
+          brightness: 30%
+          red: 100%
+          green: 45%
+          blue: 0%
+    on_turn_off:
+      - light.turn_off: led_c1
     pin:
       axp192: pmu
       number: 3
@@ -289,18 +379,65 @@ switch:
 
   - platform: gpio
     name: Port C2 Power
-    restore_mode: ALWAYS_ON
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_c2
+          brightness: 30%
+          red: 100%
+          green: 45%
+          blue: 0%
+    on_turn_off:
+      - light.turn_off: led_c2
     pin:
       axp192: pmu
       number: 4
       mode: OUTPUT
 
-  - platform: gpio
+  - platform: template
     name: "USB Power"
     id: usb_power
-    pin:
-      number: GPIO12 # external USB port power switch
-      ignore_strapping_warning: true
+    setup_priority: 580
+    restore_mode: RESTORE_DEFAULT_OFF
+    # Factory firmware enables the shared boost before asserting U10 EN.
+    turn_on_action:
+      - lambda: |-
+          if (!id(boost_5v).enable())
+            ESP_LOGW("station", "Could not enable the 5 V boost");
+      # Allow the boost to settle before connecting the USB load.
+      - delay: 20ms
+      - if:
+          condition:
+            lambda: |-
+              uint8_t control;
+              return id(pmu).read_byte(0x10, &control) && (control & 0x04);
+          then:
+            - output.turn_on: usb_enable
+            - delay: 5ms
+            - lambda: |-
+                const bool enabled = gpio_get_level(GPIO_NUM_12);
+                id(usb_power).publish_state(enabled);
+                ESP_LOGI("station", "USB-A EXTEN=1 GPIO12=%d", enabled);
+          else:
+            - logger.log:
+                level: WARN
+                format: "USB-A boost enable could not be verified"
+            - switch.turn_off: usb_power
+    turn_off_action:
+      - output.turn_off: usb_enable
+      - switch.template.publish:
+          id: usb_power
+          state: OFF
+    on_turn_on:
+      - light.turn_on:
+          id: led_usb
+          brightness: 30%
+          red: 70%
+          green: 20%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off: led_usb
 
 font:
   - file: "gfonts://Share Tech Mono"
@@ -324,8 +461,9 @@ display:
     model: CUSTOM
     width: 135
     height: 240
-    offset_height: 52
-    offset_width: 40
+    # ST7789 native portrait window, before software rotation.
+    offset_height: 40
+    offset_width: 52
     cs_pin:
       number: GPIO5 # ST7789V display chip select
       ignore_strapping_warning: true
@@ -476,4 +614,52 @@ light:
     pin: GPIO4
     num_leds: 7
     chipset: SK6812
-    name: "RGB Strip"
+    internal: true
+    id: rgb_strip
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 0s
+
+  # Factory order follows the sockets around the case. A1 and A2 share power.
+
+  - platform: partition
+    id: led_a
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 0, to: 0}
+      - {id: rgb_strip, from: 6, to: 6}
+
+  - platform: partition
+    id: led_b1
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 1, to: 1}
+
+  - platform: partition
+    id: led_b2
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 5, to: 5}
+
+  - platform: partition
+    id: led_c1
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 2, to: 2}
+
+  - platform: partition
+    id: led_c2
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 4, to: 4}
+
+  - platform: partition
+    id: led_usb
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 3, to: 3}
