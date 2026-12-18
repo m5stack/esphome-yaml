@@ -245,45 +245,45 @@ display:
     pages:
       - id: main_page
         lambda: |-
-          it.strftime(5, 5, id(montserrat_md), "%H:%M", id(rtc_time).now());
-          it.strftime(10, 68, id(montserrat), "%Y-%m-%d %a", id(rtc_time).now());
-          it.print(5, 100, id(extra_icon), "${mdi_thermometer}");
+          it.strftime(5, 5, id(montserrat_md), Color::BLACK, "%H:%M", id(rtc_time).now());
+          it.strftime(10, 68, id(montserrat), Color::BLACK, "%Y-%m-%d %a", id(rtc_time).now());
+          it.print(5, 100, id(extra_icon), Color::BLACK, "${mdi_thermometer}");
           // Average temperature/humidity calculated from two temperature/humidity sensors
           auto temp = (id(sen55_temp).state + id(scd40_temp).state) / 2;
           auto humi = (id(sen55_humi).state + id(scd40_humi).state) / 2;
-          it.printf(30, 100, id(montserrat), "%.1f °C", temp);
-          it.print(105, 100, id(extra_icon), "${mdi_water_outline}");
-          it.printf(135, 100, id(montserrat), "%.1f%%", humi);
-          it.print(5, 128, id(extra_icon), "${mdi_CO2}");
-          it.printf(35, 128, id(montserrat), "%.0f ppm", id(scd40_co2).state);
-          it.print(5, 158, id(extra_icon), "${mdi_weather_hazy}");
-          it.printf(35, 158, id(montserrat_special), "%.1f µg/m³", id(sen55_pm_2_0).state);
+          it.printf(30, 100, id(montserrat), Color::BLACK, "%.1f °C", temp);
+          it.print(105, 100, id(extra_icon), Color::BLACK, "${mdi_water_outline}");
+          it.printf(135, 100, id(montserrat), Color::BLACK, "%.1f%%", humi);
+          it.print(5, 128, id(extra_icon), Color::BLACK, "${mdi_CO2}");
+          it.printf(35, 128, id(montserrat), Color::BLACK, "%.0f ppm", id(scd40_co2).state);
+          it.print(5, 158, id(extra_icon), Color::BLACK, "${mdi_weather_hazy}");
+          it.printf(35, 158, id(montserrat_special), Color::BLACK, "%.1f µg/m³", id(sen55_pm_2_0).state);
       - id: detail_page
         lambda: |-
           // This page display the single sensor readings
-          it.print(5, 5, id(montserrat), "SDC40");
-          it.print(5, 25, id(extra_icon), "${mdi_thermometer}");
-          it.printf(35, 25, id(montserrat), "%.1f °C", id(scd40_temp).state);
-          it.print(95, 25, id(extra_icon), "${mdi_water_outline}");
-          it.printf(125, 25, id(montserrat), "%.1f%%", id(scd40_humi).state);
-          it.print(5, 50, id(extra_icon), "${mdi_CO2}");
-          it.printf(35, 50, id(montserrat), "%.0f ppm", id(scd40_co2).state);
-          it.print(5, 70, id(montserrat), "SEN55");
-          it.printf(5, 95, id(open_sans_special_sm), "Temp: %.1f °C  Humi: %.1f%%", id(sen55_temp).state, id(sen55_humi).state);
-          it.printf(5, 115, id(open_sans_special_sm), "VOC:   %.0f    NOX:   %.0f", id(sen55_voc).state, id(sen55_nox).state);
-          it.printf(5, 135, id(open_sans_special_sm), "PM1:   %.0f µg/m³ PM2.5: %.0f µg/m³", id(sen55_pm_1_0).state, id(sen55_pm_2_0).state);
-          it.printf(5, 155, id(open_sans_special_sm), "PM4:   %.0f µg/m³", id(sen55_pm_4_0).state);
-          it.printf(5, 175, id(open_sans_special_sm), "PM10:  %.0f µg/m³", id(sen55_pm_10_0).state);
+          it.print(5, 5, id(montserrat), Color::BLACK, "SDC40");
+          it.print(5, 25, id(extra_icon), Color::BLACK, "${mdi_thermometer}");
+          it.printf(35, 25, id(montserrat), Color::BLACK, "%.1f °C", id(scd40_temp).state);
+          it.print(95, 25, id(extra_icon), Color::BLACK, "${mdi_water_outline}");
+          it.printf(125, 25, id(montserrat), Color::BLACK, "%.1f%%", id(scd40_humi).state);
+          it.print(5, 50, id(extra_icon), Color::BLACK, "${mdi_CO2}");
+          it.printf(35, 50, id(montserrat), Color::BLACK, "%.0f ppm", id(scd40_co2).state);
+          it.print(5, 70, id(montserrat), Color::BLACK, "SEN55");
+          it.printf(5, 95, id(open_sans_special_sm), Color::BLACK, "Temp: %.1f °C  Humi: %.1f%%", id(sen55_temp).state, id(sen55_humi).state);
+          it.printf(5, 115, id(open_sans_special_sm), Color::BLACK, "VOC:   %.0f    NOX:   %.0f", id(sen55_voc).state, id(sen55_nox).state);
+          it.printf(5, 135, id(open_sans_special_sm), Color::BLACK, "PM1:   %.0f µg/m³ PM2.5: %.0f µg/m³", id(sen55_pm_1_0).state, id(sen55_pm_2_0).state);
+          it.printf(5, 155, id(open_sans_special_sm), Color::BLACK, "PM4:   %.0f µg/m³", id(sen55_pm_4_0).state);
+          it.printf(5, 175, id(open_sans_special_sm), Color::BLACK, "PM10:  %.0f µg/m³", id(sen55_pm_10_0).state);
 
       - id: about_page
         lambda: |-
-          it.print(10, 10, id(montserrat), "Air Quality V1.1");
-          it.printf(10, 35, id(extra_icon), "%s", id(airq_wifi).is_connected() ? "${mdi_wifi}" : "${mdi_wifi_off}");
+          it.print(10, 10, id(montserrat), Color::BLACK, "Air Quality V1.1");
+          it.printf(10, 35, id(extra_icon), Color::BLACK, "%s", id(airq_wifi).is_connected() ? "${mdi_wifi}" : "${mdi_wifi_off}");
           char ssid_buf[33];
           const char *ssid_str = id(airq_wifi).is_connected() ? id(airq_wifi).wifi_ssid_to(ssid_buf) : "Not Connected";
-          it.printf(10, 65, id(extra_icon), "%s", id(airq_api).is_connected() ? "${mdi_api}" : "${mdi_api_off}");
-          it.printf(40, 65, id(montserrat), "%s", id(airq_api).is_connected() ? "Connected" : "Not connected");
-          it.print(10, 95, id(extra_icon), "${mdi_bullhorn}");
-          it.printf(40, 95, id(montserrat), "%s", id(beep_switch).state ? "ON" : "OFF");
-          it.print(8, 128, id(extra_icon), "${mdi_battery}");
-          it.printf(40, 128, id(montserrat), "%.2f V", id(battery).state);
+          it.printf(10, 65, id(extra_icon), Color::BLACK, "%s", id(airq_api).is_connected() ? "${mdi_api}" : "${mdi_api_off}");
+          it.printf(40, 65, id(montserrat), Color::BLACK, "%s", id(airq_api).is_connected() ? "Connected" : "Not connected");
+          it.print(10, 95, id(extra_icon), Color::BLACK, "${mdi_bullhorn}");
+          it.printf(40, 95, id(montserrat), Color::BLACK, "%s", id(beep_switch).state ? "ON" : "OFF");
+          it.print(8, 128, id(extra_icon), Color::BLACK, "${mdi_battery}");
+          it.printf(40, 128, id(montserrat), Color::BLACK, "%.2f V", id(battery).state);
