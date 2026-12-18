@@ -54,6 +54,7 @@ external_components:
     components: [m5_powerhub]
 
 m5_powerhub:
+  update_interval: 2s
 
 time:
   - platform: m5_powerhub
@@ -80,6 +81,7 @@ text_sensor:
       name: "Battery Charge Status"
       id: bat_charge_status_text_sensor
       on_value:
+        - script.execute: update_battery_lights
         - if:
             condition:
               lambda: return x == "Charging";
@@ -96,9 +98,20 @@ text_sensor:
     vin_status:
       name: "External Input Power Status"
       id: ext_vin_status_text_sensor
+      on_value:
+        - script.execute: update_battery_lights
 
 sensor:
   - platform: m5_powerhub
+    battery_level:
+      name: "Battery Percentage"
+      id: bat_level_sensor
+      # The bundled NP-F550 is 2000 mAh. Adjust for replacement packs.
+      capacity_mah: 2000
+      filters:
+        - timeout: 8s
+      on_value:
+        - script.execute: update_battery_lights
     battery_voltage:
       name: "Battery Voltage"
       id: bat_volt_sensor
@@ -291,8 +304,65 @@ light:
     channel: POWER_LEFT
     name: "Power L Light"
     id: led_pwr_l
+    gamma_correct: 1.0
+    default_transition_length: 350ms
+    effects:
+      - pulse:
+          name: Charging
+          min_brightness: 10%
+          max_brightness: 70%
+          transition_length: 1s
+          update_interval: 1s
 
   - platform: m5_powerhub
     channel: POWER_RIGHT
     name: "Power R Light"
     id: led_pwr_r
+    gamma_correct: 1.0
+    default_transition_length: 350ms
+    effects:
+      - pulse:
+          name: Charging
+          min_brightness: 10%
+          max_brightness: 70%
+          transition_length: 1s
+          update_interval: 1s
+
+script:
+  - id: update_battery_lights
+    mode: restart
+    then:
+      # Coalesce meter and status callbacks from the same poll.
+      - delay: 50ms
+      - lambda: |-
+          const float level = id(bat_level_sensor).state;
+          const auto &vin = id(ext_vin_status_text_sensor).state;
+          const auto &charge = id(bat_charge_status_text_sensor).state;
+          const bool valid = std::isfinite(level) && id(vameter_pwr_switch).state;
+          const bool powered = vin == "Input present";
+          const bool pulse = powered && valid && charge == "Charging";
+          uint32_t rgb = 0;
+          float brightness = 0.70f;
+          if (powered) {
+            const bool full = valid && level >= 98 && charge == "Not charging";
+            rgb = pulse || full ? 0x00E676 : 0xFFFFFF;
+            if (valid && !pulse && !full) brightness = 0.25f;
+          } else if (valid && vin == "No Input") {
+            constexpr uint32_t colors[] = {0xFF1744, 0xFF6D00, 0xFFC400, 0x00B0FF, 0x00E676};
+            rgb = colors[std::min(4, int(level) / 20)];
+          }
+          static uint32_t previous = UINT32_MAX;
+          const uint32_t state = rgb | (pulse << 24) | ((brightness < 0.5f) << 25);
+          if (state == previous) return;
+          previous = state;
+          for (auto *led : {id(led_pwr_l), id(led_pwr_r)}) {
+            if (!rgb) {
+              led->turn_off().perform();
+              continue;
+            }
+            auto call = led->turn_on();
+            call.set_rgb((rgb >> 16) / 255.0f, ((rgb >> 8) & 255) / 255.0f, (rgb & 255) / 255.0f);
+            call.set_brightness(brightness);
+            call.set_effect(pulse ? "Charging" : "None");
+            call.perform();
+          }
