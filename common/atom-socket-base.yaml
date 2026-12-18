@@ -1,0 +1,116 @@
+esphome:
+  min_version: 2026.12.0
+  name: atom-socket
+  friendly_name: M5Stack Atom Socket
+  name_add_mac_suffix: true
+
+esp32:
+  variant: esp32
+  cpu_frequency: 240MHz
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ap:
+
+captive_portal:
+
+# Atom Lite Grove connector. The socket's separate J3 carries relay and switch signals.
+i2c:
+  id: port_a
+  sda: GPIO26
+  scl: GPIO32
+
+uart:
+  id: meter_uart
+  rx_pin: GPIO22
+  baud_rate: 4800
+  parity: EVEN
+  stop_bits: 1
+
+switch:
+  - platform: gpio
+    id: socket_relay
+    name: Atom Socket
+    device_class: outlet
+    pin: GPIO23
+    # Preserve the original socket's power-on behavior.
+    restore_mode: ALWAYS_ON
+
+binary_sensor:
+  # The socket base button goes to J3 only. The Atom Lite button works offline.
+  - platform: gpio
+    name: User Button
+    pin:
+      number: GPIO39
+      inverted: true
+    filters:
+      - delayed_on_off: 20ms
+    on_press:
+      - switch.toggle: socket_relay
+
+light:
+  - platform: esp32_rmt_led_strip
+    name: RGB LED
+    pin: GPIO27
+    chipset: WS2812
+    channel_colors: GRB
+    num_leds: 1
+
+remote_transmitter:
+  id: ir_tx
+  pin:
+    number: GPIO12
+    # The Atom Lite IR emitter is hardwired to the MTDI strap.
+    ignore_strapping_warning: true
+  carrier_duty_percent: 50%
+  non_blocking: true
+
+infrared:
+  - platform: ir_rf_proxy
+    name: IR Transmitter
+    remote_transmitter_id: ir_tx
+
+sensor:
+  - platform: hlw8032
+    uart_id: meter_uart
+    # K055 uses a 1 mOhm shunt and four 470 kOhm resistors over 1 kOhm.
+    current_resistor: 0.001
+    voltage_divider: 1.881
+    voltage:
+      name: HLW8032 Voltage
+      id: hlw8032_voltage
+    current:
+      name: HLW8032 Current
+      id: hlw8032_current
+    power:
+      name: HLW8032 Power
+      id: hlw8032_power
+    apparent_power:
+      name: HLW8032 Apparent Power
+      id: hlw8032_apparent_power
+    power_factor:
+      name: HLW8032 Power Factor
+      id: hlw8032_power_factor
+
+  - platform: integration
+    name: Total Energy
+    sensor: hlw8032_power
+    time_unit: h
+    integration_method: left
+    restore: true
+    device_class: energy
+    state_class: total_increasing
+    unit_of_measurement: kWh
+    accuracy_decimals: 3
+    filters:
+      - multiply: 0.001

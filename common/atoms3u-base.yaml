@@ -1,11 +1,15 @@
+substitutions:
+  # JP2 pins 1 and 2 are GND and VIN_5V. Leave signal direction to the accessory.
+  jp2_pin_3: GPIO14
+  jp2_pin_4: GPIO17
+  jp2_pin_5: GPIO42
+  jp2_pin_6: GPIO40
+
 esphome:
   friendly_name: M5Stack AtomS3U
   name: atoms3u
   name_add_mac_suffix: true
-  min_version: 2026.11.0
-  project:
-    name: m5stack.atoms3u
-    version: 2026.11.0
+  min_version: 2026.12.0
 
 esp32:
   variant: esp32s3
@@ -14,17 +18,7 @@ esp32:
   framework:
     type: esp-idf
 
-improv_serial:
-
-improv_ble:
-  authorizer: none
-
 wifi:
-  on_connect:
-    - delay: 5s  # Gives time for improv results to be transmitted
-    - ble.disable:
-  on_disconnect:
-    - ble.enable:
   ap:
 
 api:
@@ -36,9 +30,11 @@ ota:
 captive_portal:
 
 logger:
+  hardware_uart: USB_SERIAL_JTAG
 
-# Port A
+# The Grove connector defaults to I2C.
 i2c:
+  id: port_a
   sda: GPIO2
   scl: GPIO1
 
@@ -52,14 +48,30 @@ binary_sensor:
     pin:
       number: GPIO41
       inverted: true
+    filters:
+      - delayed_on_off: 20ms
+    on_press:
+      - if:
+          condition:
+            voice_assistant.connected:
+          then:
+            - voice_assistant.start:
+    on_release:
+      - voice_assistant.stop:
 
 remote_transmitter:
+  id: ir_tx
   pin: GPIO12
   carrier_duty_percent: 50%
   non_blocking: true
   rmt_symbols: 48
 
-# Example IR Remote Climate
+infrared:
+  - platform: ir_rf_proxy
+    name: IR Transmitter
+    remote_transmitter_id: ir_tx
+
+# Retain the original Coolix controls alongside the general IR transmitter.
 climate:
   - platform: coolix
     name: "Default AC"
@@ -75,7 +87,7 @@ light:
     num_leds: 1
     chipset: ws2812
     name: "Light"
-    rmt_symbols: 48    
+    rmt_symbols: 48
 
 microphone:
   - platform: i2s_audio
@@ -83,3 +95,10 @@ microphone:
     i2s_din_pin: GPIO38
     adc_type: external
     pdm: true
+    sample_rate: 16000
+    bits_per_sample: 16bit
+
+# AtomS3U has no speaker. Stream input to Assist only while the button is held.
+voice_assistant:
+  microphone: echo_microphone
+  use_wake_word: false

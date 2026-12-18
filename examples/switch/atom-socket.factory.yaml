@@ -1,68 +1,25 @@
+packages:
+  atom_socket: !include ../../common/atom-socket-base.yaml
+
 esphome:
-  min_version: 2026.11.0
-  name: atom-socket
-  friendly_name: M5Stack Atom Socket
-  name_add_mac_suffix: true
   project:
     name: m5stack.atom-socket
-    version: 2026.11.0
+    version: 2026.12.1
 
-esp32:
-  variant: esp32
-  framework:
-    type: esp-idf
-
-# Enable logging
-logger:
-
-# Enable Home Assistant API
-api:
-  encryption:
-
-ota:
-  - platform: esphome
+dashboard_import:
+  package_import_url: github://m5stack/esphome-yaml/common/atom-socket-base.yaml@main
 
 provisioning:
   timeout: 15min
 
 wifi:
-  ap:
-
-captive_portal:
+  on_connect:
+    - delay: 5s  # Gives time for improv results to be transmitted
+    - ble.disable:
+  on_disconnect:
+    - ble.enable:
 
 improv_serial:
 
 improv_ble:
   authorizer: none
-
-uart:
-  rx_pin: GPIO22
-  baud_rate: 4800
-  parity: EVEN
-
-switch:
-  - platform: gpio
-    name: "Atom Sokcet"
-    pin:
-      number: GPIO23
-      inverted: False
-    restore_mode: ALWAYS_ON
-
-sensor:
-  - platform: hlw8032
-    voltage:
-      name: HLW8032 Voltage
-      id: hlw8032_voltage
-    current:
-      name: HLW8032 Current
-      id: hlw8032_current
-    power:
-      name: HLW8032 Power
-      id: hlw8032_power
-    apparent_power:
-      name: HLW8032 Apparent Power
-      id: hlw8032_apparent_power
-    power_factor:
-      name: HLW8032 Power Factor
-      id: hlw8032_power_factor
-

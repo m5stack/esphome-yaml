@@ -1,0 +1,25 @@
+packages:
+  station_bat: !include ../../common/station-bat-base.yaml
+
+esphome:
+  project:
+    name: m5stack.station-bat
+    version: 2026.12.1
+
+dashboard_import:
+  package_import_url: github://m5stack/esphome-yaml/common/station-bat-base.yaml@main
+
+provisioning:
+  timeout: 15min
+
+wifi:
+  on_connect:
+    - delay: 5s  # Gives time for improv results to be transmitted
+    - ble.disable:
+  on_disconnect:
+    - ble.enable:
+
+improv_serial:
+
+improv_ble:
+  authorizer: none
