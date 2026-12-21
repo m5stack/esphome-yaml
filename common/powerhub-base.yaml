@@ -13,6 +13,8 @@ esp32:
   flash_size: 16MB
   framework:
     type: esp-idf
+    advanced:
+      flash_chip: generic
 
 psram:
   mode: octal
@@ -77,25 +79,28 @@ binary_sensor:
     button:
       name: "Top PMU Button"
       entity_category: diagnostic
-    charge_status:
-      name: "Battery Charging"
-      entity_category: diagnostic
-      id: bat_charging
-      on_state_change:
-        - script.execute: update_battery_lights
-        - if:
-            condition:
-              lambda: return x.value_or(false);
-            then:
-              - light.turn_on:
-                  id: led_bat_charge
-                  brightness: 30%
-                  red: 0%
-                  green: 100%
-                  blue: 0%
-                  effect: Slow Pulse
-            else:
-              - light.turn_off: led_bat_charge
+  - platform: template
+    device_class: battery_charging
+    name: "Battery Charging"
+    entity_category: diagnostic
+    id: bat_charging
+    filters:
+      - timeout: 8s
+    on_state_change:
+      - script.execute: update_battery_lights
+      - if:
+          condition:
+            lambda: return x.value_or(false);
+          then:
+            - light.turn_on:
+                id: led_bat_charge
+                brightness: 30%
+                red: 0%
+                green: 100%
+                blue: 0%
+                effect: Slow Pulse
+          else:
+            - light.turn_off: led_bat_charge
 
 text_sensor:
   - platform: m5_powerhub
@@ -126,6 +131,12 @@ sensor:
       name: "Battery Current"
       entity_category: diagnostic
       id: bat_curr_sensor
+      # M5Unified negates register 0x32 before testing for >10 mA.
+      # Evaluate each sample before the reporting delta can hide a crossing.
+      on_raw_value:
+        - lambda: |-
+            if (std::isfinite(x)) id(bat_charging).publish_state(x < -10.0f);
+            else id(bat_charging).invalidate_state();
       filters:
         - delta: 20  # Only publish if current changes by 20mA
     grove_red_voltage:
