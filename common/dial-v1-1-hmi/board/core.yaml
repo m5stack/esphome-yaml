@@ -22,7 +22,14 @@ esphome:
                 key += 96u << 4;
                 key += fnv1_hash(id(binding_music).traits.get_pattern_c_str()) << 6;
                 esphome::template_::TextSaver<96> legacy;
+                #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+                // ESPHome 2026.12 moved entity preferences to a new key scheme and
+                // TextSaver::setup() now takes (new_key, old_key, value). Keep reading
+                // the same legacy slot by passing the same key for both ids.
+                legacy.setup(key, key, previous);
+                #else
                 legacy.setup(key, previous);
+                #endif
               }
               if (id(binding_music).state.empty() && !previous.empty()) {
                 auto restore = id(binding_music).make_call();
