@@ -2,6 +2,32 @@ packages:
   powerhub: !include ../../common/powerhub-base.yaml
 
 esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - globals.set:
+            id: provisioning_active
+            value: 'true'
+        - script.execute: update_battery_lights
+        # Wi-Fi alone does not confirm that the API key has been provisioned.
+        - wait_until:
+            lambda: return id(powerhub_provisioning).is_provisioned() || id(powerhub_provisioning).closed();
+        - if:
+            condition:
+              lambda: return id(powerhub_provisioning).closed();
+            then:
+              - globals.set:
+                  id: provisioning_timed_out
+                  value: 'true'
+              - script.execute: update_battery_lights
+              - delay: 3s
+              - globals.set:
+                  id: provisioning_timed_out
+                  value: 'false'
+        - globals.set:
+            id: provisioning_active
+            value: 'false'
+        - script.execute: update_battery_lights
   project:
     name: m5stack.powerhub
     version: 2026.12.1
@@ -10,6 +36,7 @@ dashboard_import:
   package_import_url: github://m5stack/esphome-yaml/common/powerhub-base.yaml@main
 
 provisioning:
+  id: powerhub_provisioning
   timeout: 15min
 
 wifi:
