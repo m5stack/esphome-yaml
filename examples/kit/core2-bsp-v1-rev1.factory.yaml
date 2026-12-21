@@ -1,0 +1,25 @@
+packages:
+  core2: !include ../../common/core2/core2-bsp-v1-rev1.yaml
+
+esphome:
+  project:
+    name: m5stack.core2-bsp-v1-rev1
+    version: 2026.12.1
+
+dashboard_import:
+  package_import_url: github://m5stack/esphome-yaml/common/core2/core2-bsp-v1-rev1.yaml@main
+
+provisioning:
+  timeout: 15min
+
+wifi:
+  on_connect:
+    - delay: 5s  # Gives time for improv results to be transmitted
+    - ble.disable:
+  on_disconnect:
+    - ble.enable:
+
+improv_serial:
+
+improv_ble:
+  authorizer: none

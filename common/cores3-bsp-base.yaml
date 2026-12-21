@@ -1,0 +1,825 @@
+---
+substitutions:
+  name: cores3-base-bsp
+  friendly_name: M5Stack CoreS3 Base BSP
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.12.0
+  name_add_mac_suffix: true
+  on_boot:
+    - priority: 550
+      then:
+        # BM8563 starts at 600, before the first network time sync.
+        - bm8563.read_time:
+    - priority: 500
+      then:
+        # Keep the backlight off until the panel has initialized.
+        - light.turn_on:
+            id: lcd_backlight
+            brightness: 80%
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  flash_mode: qio
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+
+psram:
+  mode: quad
+  speed: 80MHz
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+    id: ota_esphome
+
+wifi:
+  ap:
+
+captive_portal:
+
+network:
+  enable_high_performance: true
+
+# Enable logging
+logger:
+  level: DEBUG
+
+# Runtime diagnostics hub. The values are published through the `debug` sensor
+# platform in the `sensor:` block below.
+debug:
+  update_interval: 60s
+
+i2c:
+  - id: bsp_bus
+    sda: GPIO12
+    scl: GPIO11
+    frequency: 400kHz
+  - id: ext_bus
+    sda: GPIO2
+    scl: GPIO1
+
+spi:
+  - id: spi_bus
+    clk_pin: GPIO36
+    mosi_pin: GPIO37
+
+# DIN Base breaks out GPIO8/9 (Port B) and GPIO17/18 (Port C).
+# Leave these pins free until an accessory is configured.
+i2s_audio:
+  id: i2s_audio_bus
+  i2s_lrclk_pin: GPIO33
+  i2s_bclk_pin: GPIO34
+  i2s_mclk_pin:
+    number: GPIO0
+    ignore_strapping_warning: true
+
+external_components:
+  # The fork exposes PMIC rails through the regulator platform.
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp_base, axp2101, regulator]
+    refresh: 0s
+
+  # The fork supports interrupt-driven expander inputs.
+  - source: github://m5stack/esphome@feat-aw9523b
+    components: [aw9523b]
+    refresh: 0s
+
+  # feat-awinic-amp: aw88298 with reset pin, I2S frame, boost/AGC and entities
+  - source: github://m5stack/esphome@feat-awinic-amp
+    components: [aw88298]
+    refresh: 0s
+
+axp2101:
+  id: axp2101_pmu
+  i2c_id: bsp_bus
+  update_interval: 30s
+  event_poll_interval: 100ms
+
+# Power rails of the PMIC, as regulators. `always_on` implies `boot_on`, so
+# each rail is set to its voltage and switched on during setup(), before any
+# DATA component is probed, and nothing may switch it off afterwards.
+regulator:
+  - platform: axp2101
+    axp_id: axp2101_pmu
+    always_on: true
+    rails:
+      - id: rail_aldo1
+        rail: ALDO1
+        voltage: 1800mV   # AW88298 DVDD
+      - id: rail_aldo2
+        rail: ALDO2
+        voltage: 3300mV   # ES7210 / AW88298 PVDD
+      - id: rail_aldo3
+        rail: ALDO3
+        voltage: 3300mV   # camera module + LTR-553
+      - id: rail_aldo4
+        rail: ALDO4
+        voltage: 3300mV   # TF card slot
+      - id: rail_bldo1
+        rail: BLDO1
+        voltage: 2800mV   # camera AVDD
+      - id: rail_bldo2
+        rail: BLDO2
+        voltage: 1500mV   # camera DVDD
+
+aw9523b:
+  id: aw9523b_hub
+  i2c_id: bsp_bus
+  p0_drive_mode: PUSH_PULL
+  interrupt_pin: GPIO21
+
+motion:
+  - platform: bmi270
+    id: imu
+    i2c_id: bsp_bus
+    address: 0x69
+    update_interval: 50ms
+    accelerometer_range: 4G
+    accelerometer_odr: 100HZ
+    gyroscope_range: 1000DPS
+    gyroscope_odr: 200HZ
+
+output:
+  # DLDO1: LCD backlight
+  - platform: axp2101
+    id: lcd_backlight_output
+    rail: DLDO1
+    min_voltage: 2600
+    max_voltage: 3300
+
+binary_sensor:
+  - platform: gpio
+    name: "ES7210 Interrupt"
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 3
+      inverted: true
+
+  - platform: gpio
+    name: "SDCard Interrupt"
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 4
+      inverted: true
+
+  - platform: gpio
+    name: "AW88298 Interrupt"
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 11
+      inverted: true
+
+  # AW88298 status bits (SYSST), plus the combined fault state
+  - platform: aw88298
+    fault:
+      name: "Amplifier Fault"
+    clipping:
+      name: "Amplifier Clipping"
+    pre_clipping:
+      name: "Amplifier Pre-Clipping"
+    over_temperature:
+      name: "Amplifier Over Temperature"
+    over_current:
+      name: "Amplifier Over Current"
+    under_voltage:
+      name: "Amplifier Under Voltage"
+    no_clock:
+      name: "Amplifier No Clock"
+    clock_stable:
+      name: "Amplifier Clock Stable"
+    pll_locked:
+      name: "Amplifier PLL Locked"
+    amplifier_switching:
+      name: "Amplifier Switching"
+    boost_started:
+      name: "Amplifier Boost Started"
+    boost_adaptive:
+      name: "Amplifier Boost Adaptive"
+    boost_over_current:
+      name: "Amplifier Boost Over Current"
+    boost_over_voltage:
+      name: "Amplifier Boost Over Voltage"
+    boost_over_voltage_2:
+      name: "Amplifier Boost Over Voltage 2"
+  # PMIC status bits
+  - platform: axp2101
+    battery_charging:
+      name: "Battery Charging"
+    battery_discharging:
+      name: "Battery Discharging"
+    vbus_good:
+      name: "VBUS Good"
+    battery_present:
+      name: "Battery Present"
+      entity_category: diagnostic
+
+  # BMI270 motion detectors
+  - platform: motion
+    type: moving
+    name: "IMU Moving"
+
+  - platform: motion
+    type: free_fall
+    name: "IMU Free Fall"
+
+  # Which side rests on the table. Both use the generic 30° tilt threshold and
+  # ignore short excursions around the threshold.
+  - platform: motion
+    type: face_up
+    name: "IMU Face Up"
+
+  - platform: motion
+    type: face_down
+    name: "IMU Face Down"
+
+# RTC (BM8563). The time is written once Home Assistant syncs, and read back at
+# boot so the clock survives a power cycle.
+time:
+  - platform: bm8563
+    id: rtc
+    i2c_id: bsp_bus
+    update_interval: never
+
+  - platform: homeassistant
+    on_time_sync:
+      then:
+        - bm8563.write_time:
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+    ssid:
+      name: "Wi-Fi SSID"
+    bssid:
+      name: "Wi-Fi BSSID"
+    mac_address:
+      name: "Wi-Fi MAC Address"
+    dns_address:
+      name: "DNS Address"
+    power_save_mode:
+      name: "Wi-Fi Power Save Mode"
+
+light:
+  - platform: monochromatic
+    id: lcd_backlight
+    name: "LCD Backlight"
+    icon: "mdi:television"
+    output: lcd_backlight_output
+    # Stays dark through setup() on purpose: the boot trigger turns it on after
+    # the panel is initialised, so the saved brightness is not restored here.
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 250ms
+
+event:
+  - platform: axp2101
+    name: "PMU Event"
+    events:
+      - vbus_insert
+      - vbus_remove
+      - battery_insert
+      - battery_remove
+      - power_key_short_press
+      - power_key_long_press
+      - charge_started
+      - charge_done
+    on_event:
+      - logger.log:
+          format: "AXP2101 event: %s"
+          args: [event_type.c_str()]
+
+  # Shake gesture from the motion hub. `threshold` is the acceleration delta in
+  # g, `cooldown` stops one movement from firing the event repeatedly.
+  - platform: motion
+    name: "IMU Shake"
+    threshold: 0.5
+    cooldown: 500ms
+
+button:
+  - platform: template
+    name: "Power Off"
+    icon: "mdi:power"
+    entity_category: config
+    on_press:
+      - axp2101.shutdown: axp2101_pmu
+
+  - platform: template
+    name: "Restart SoC"
+    icon: "mdi:restart"
+    entity_category: config
+    on_press:
+      - axp2101.restart: axp2101_pmu
+
+  - platform: template
+    name: "Reset Fuel Gauge"
+    internal: true
+    icon: "mdi:battery-sync"
+    entity_category: config
+    on_press:
+      - axp2101.reset_gauge: axp2101_pmu
+
+select:
+  # Set the charge target before TS switches to external input mode.
+  - platform: axp2101
+    charge_current:
+      name: "Charge Current"
+      internal: true
+    charge_voltage:
+      name: "Charge Voltage"
+      internal: true
+      initial_option: 4.2V
+    input_current_limit:
+      name: "Input Current Limit"
+      internal: true
+    power_key_long_press:
+      name: "Power Key Long Press"
+      internal: true
+
+  # AW88298 runtime settings
+  - platform: aw88298
+    boost_mode:
+      name: "Amplifier Boost Mode"
+      internal: true
+    boost_deglitch:
+      name: "Amplifier Boost Deglitch"
+      internal: true
+
+  # Index bits select BUS output (1) and USB output (2). U17 mirrors BUS_OUT.
+  - platform: template
+    id: power_path
+    name: "5V Power Path"
+    options:
+      - "Power from USB / BUS (External Power)"   # 0  inputs only
+      - "Power the BUS (Battery or USB)"          # 1  BUS out
+      - "Power the USB port (Using BUS Input)"    # 2  USB out, fed by the BUS
+      - "Power BUS and USB (Using Battery)"       # 3  both out
+    set_action:
+      - script.execute:
+          id: power_path_apply
+          choice: !lambda 'return id(power_path).index_of(x.c_str(), x.size()).value_or(4);'
+
+number:
+  - platform: aw88298
+    boost_voltage:
+      name: "Amplifier Boost Target"
+      internal: true
+    boost_current_limit:
+      name: "Amplifier Boost Current Limit"
+      internal: true
+    boost_attack_threshold:
+      name: "Amplifier Boost Attack Threshold"
+      internal: true
+    boost_release_threshold:
+      name: "Amplifier Boost Release Threshold"
+      internal: true
+    agc_attack_threshold:
+      name: "Amplifier AGC Attack Threshold"
+      internal: true
+    agc_release_threshold:
+      name: "Amplifier AGC Release Threshold"
+      internal: true
+    agc_attack_time:
+      name: "Amplifier AGC Attack Time"
+      internal: true
+    agc_release_time:
+      name: "Amplifier AGC Release Time"
+      internal: true
+    agc_hold_time:
+      name: "Amplifier AGC Hold Time"
+      internal: true
+
+audio_adc:
+  - platform: es7210
+    id: es7210_adc
+    i2c_id: bsp_bus
+    bits_per_sample: 16bit
+    sample_rate: 48000
+    mic_gain: 36
+
+audio_dac:
+  - platform: aw88298
+    id: aw88298_dac
+    i2c_id: bsp_bus
+    address: 0x36
+    # The amplifier driver controls active-low reset through the expander.
+    reset_pin:
+      aw9523b_id: aw9523b_hub
+      number: 2
+    # Frame the amplifier receives (also resolvable from the speaker).
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    i2s_format: i2s
+    i2s_channel: left
+    slot_bits: 16
+    slot_count: 2
+    ws_pulse: slot
+    hdcc: true
+    input_attenuation: false
+    volume_min_db: -96dB
+    volume_max_db: 0dB
+    initial_volume: 100%
+    update_interval: 60s
+    # Feed-forward boost. 5.0 V matches M5's esp_codec_dev setup and keeps the
+    # 1 W speaker within what the cell can deliver.
+    boost:
+      mode: smart_boost_2
+      voltage: 5.0V
+      current_limit: 3.5A
+      deglitch: 21.3ms
+      attack_threshold: 30%
+      release_threshold: 15%
+
+microphone:
+  - platform: i2s_audio
+    id: mic
+    i2s_audio_id: i2s_audio_bus
+    i2s_din_pin: GPIO14
+    adc_type: external
+    sample_rate: 48000
+    bits_per_sample: 16bit
+
+speaker:
+  # Hardware output: AW88298 over I2S
+  - platform: i2s_audio
+    id: hw_speaker
+    i2s_audio_id: i2s_audio_bus
+    i2s_dout_pin: GPIO13
+    dac_type: external
+    audio_dac: aw88298_dac
+    sample_rate: 48000
+    bits_per_sample: 16bit
+
+  - platform: mixer
+    id: audio_mixer
+    output_speaker: hw_speaker
+    num_channels: 1
+    bits_per_sample: 16
+    task_stack_in_psram: true
+    source_speakers:
+      - id: media_speaker_mix       # Music/radio streams (duckable)
+        timeout: 10s
+        buffer_duration: 100ms
+      - id: tts_speaker_mix         # VA TTS announcements (never ducked)
+        timeout: 10s
+        buffer_duration: 100ms
+
+  - platform: resampler
+    id: media_speaker              # Music/radio → 48kHz
+    output_speaker: media_speaker_mix
+    task_stack_in_psram: true
+
+  - platform: resampler
+    id: tts_speaker                # VA TTS → 48kHz
+    output_speaker: tts_speaker_mix
+    task_stack_in_psram: true
+
+media_player:
+  - platform: speaker
+    name: "CoreS3 Speaker"
+    id: speaker_media_player
+    task_stack_in_psram: true
+    media_pipeline:
+      speaker: media_speaker
+      sample_rate: 48000
+      format: FLAC
+    announcement_pipeline:
+      speaker: tts_speaker
+      format: FLAC
+      sample_rate: 48000
+
+# U14 connects boost to BUS_OUT. U17 feeds USB from BUS_OUT, not directly
+# from boost. Never interrupt a handoff during discharge or precharge.
+script:
+  - id: power_path_apply
+    mode: single
+    parameters:
+      choice: int
+    then:
+      - if:
+          condition:
+            lambda: |-
+              if (!id(power_path).has_index(choice)) return false;
+              auto *pmu = id(axp2101_pmu);
+              const auto *bat = pmu->find_status_flag("battery_present");
+              const auto *usb = pmu->find_status_flag("vbus_good");
+              if (!bat || !usb || !pmu->update_status()) return false;
+              if (!(choice & 1)) return true;
+              const bool battery = pmu->status_bit(bat->bit);
+              const bool vbus = pmu->status_bit(usb->bit);
+              if (choice == 3 && (!battery || vbus)) return false;
+              if (battery || !vbus || id(bus_out_en).state) return true;
+              // 2 V at TS indicates an externally powered bus. Reject failed reads too.
+              const auto *ts = pmu->find_adc_channel("ts_voltage");
+              return ts && pmu->read_adc(*ts) <= 2.0f;
+          then:
+            - if:
+                condition:
+                  lambda: 'return choice & 1;'
+                then:
+                  - if:
+                      condition:
+                        switch.is_off: bus_out_en
+                      then:
+                        - switch.turn_on: boost_en
+                        - delay: 50ms
+                        # Short pulses limit inrush. Keep the measured microsecond timing.
+                        - lambda: |-
+                            for (int pulse = 0; pulse < 8; ++pulse) {
+                              id(bus_out_en).turn_on();
+                              delay_microseconds_safe(pulse * 16);
+                              id(bus_out_en).turn_off();
+                              delay_microseconds_safe(1000);
+                            }
+                        - switch.turn_on: bus_out_en
+                else:
+                  - switch.turn_off: boost_en
+                  - if:
+                      condition:
+                        switch.is_on: bus_out_en
+                      then:
+                        # Discharge before U19 reconnects BUS_OUT to VBUS.
+                        - delay: 200ms
+                        - switch.turn_off: bus_out_en
+            - if:
+                condition:
+                  lambda: 'return choice & 2;'
+                then:
+                  - switch.turn_on: usb_otg_en
+                else:
+                  - switch.turn_off: usb_otg_en
+            - lambda: |-
+                const bool bus = id(bus_out_en).state && id(boost_en).state;
+                id(power_path).publish_state(size_t(bus) + 2u * id(usb_otg_en).state);
+          else:
+            - logger.log:
+                level: WARN
+                format: "Power path refused by the supply interlock"
+
+switch:
+  - platform: gpio
+    id: boost_en
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 15
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    id: bus_out_en
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 1
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    id: usb_otg_en
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 5
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  # Camera module enable / reset (P1_0), active high. The camera rails
+  # (ALDO3 + BLDO1/BLDO2) are always on. X2 supplies the camera clock.
+  - platform: gpio
+    id: camera_enable
+    pin:
+      aw9523b_id: aw9523b_hub
+      number: 8
+    internal: true
+    restore_mode: ALWAYS_ON
+
+  - platform: axp2101
+    charging:
+      name: "Charging"
+      internal: true
+    gauge:
+      name: "Fuel Gauge"
+      internal: true
+      restore_mode: ALWAYS_ON
+    # BUS inrush can latch the PMIC off. TS measures BUS voltage, not temperature.
+    dcdc_uvp_shutdown:
+      name: "DCDC UVP Shutdown"
+      internal: true
+      restore_mode: ALWAYS_OFF
+    ts_external_input:
+      name: "TS External Input"
+      internal: true
+      restore_mode: ALWAYS_ON
+
+  - platform: aw88298
+    hdcc:
+      name: "Amplifier HDCC"
+      internal: true
+    agc:
+      name: "Amplifier AGC"
+      internal: true
+    agc_rms:
+      name: "Amplifier AGC RMS"
+      internal: true
+    input_attenuation:
+      name: "Amplifier Input Attenuation"
+      internal: true
+    receiver_mode:
+      name: "Amplifier Receiver Mode"
+      internal: true
+
+sensor:
+  - platform: axp2101
+    battery_voltage:
+      name: "Battery Voltage"
+    battery_level:
+      name: "Battery Level"
+    vbus_voltage:
+      name: "VBUS Voltage"
+    system_voltage:
+      name: "System Voltage"
+    die_temperature:
+      name: "AXP2101 Temperature"
+    # Register after the TS mode switch at priority 600. This enables the ADC.
+    ts_voltage:
+      name: "TS Pin Voltage"
+      internal: true
+
+  # BMI270 accelerometer / tilt
+  - platform: motion
+    type: acceleration_x
+    name: "IMU Acceleration X"
+
+  - platform: motion
+    type: acceleration_y
+    name: "IMU Acceleration Y"
+
+  - platform: motion
+    type: acceleration_z
+    name: "IMU Acceleration Z"
+
+  - platform: motion
+    type: pitch
+    name: "IMU Pitch"
+
+  - platform: motion
+    type: roll
+    name: "IMU Roll"
+
+  # BMI270 gyroscope, in deg/s. `angular_rate_*` exposes the same reading under
+  # another name, so only one of the two families is configured.
+  - platform: motion
+    type: gyroscope_x
+    name: "IMU Gyroscope X"
+
+  - platform: motion
+    type: gyroscope_y
+    name: "IMU Gyroscope Y"
+
+  - platform: motion
+    type: gyroscope_z
+    name: "IMU Gyroscope Z"
+
+  # Which side faces up, in 90° steps. Reports NAN while the board lies flat
+  # (tilt below `flat_threshold`), so it is not a continuous measurement.
+  - platform: motion
+    type: orientation
+    name: "IMU Orientation"
+    flat_threshold: 30.0
+
+  # Die temperature of the IMU package itself, not the board. It is read from
+  # the same data block as the motion samples, so it follows
+  # `motion.update_interval`.
+  - platform: bmi270
+    type: temperature
+    name: "IMU Temperature"
+
+  # LTR-553ALS-WA: ambient light + proximity, on the camera flex cable
+  - platform: ltr_als_ps
+    i2c_id: bsp_bus
+    address: 0x23
+    type: ALS_PS
+    ambient_light:
+      name: "Ambient Light"
+    ps_counts:
+      name: "Proximity Counts"
+    glass_attenuation_factor: 2.5
+    auto_mode: true
+    ps_cooldown: 5s
+    ps_high_threshold: 500
+
+  # AW88298 measurements, polled by the amplifier itself
+  - platform: aw88298
+    die_temperature:
+      name: "Amplifier Temperature"
+    supply_voltage:
+      name: "Amplifier Supply"
+    amplifier_voltage:
+      name: "Amplifier Output"
+    boost_voltage:
+      name: "Amplifier Boost Output"
+
+  - platform: wifi_info
+    channel:
+      name: "Wi-Fi Channel"
+
+  - platform: debug
+    free:
+      name: "Free Heap"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    block:
+      name: "Largest Free Heap Block"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    min_free:
+      name: "Minimum Free Heap"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    psram:
+      name: "Free PSRAM"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    fragmentation:
+      name: "Heap Fragmentation"
+    loop_time:
+      name: "Loop Time"
+
+display:
+  - platform: mipi_spi
+    id: m5cores3_lcd
+    model: M5CORE
+    dc_pin: GPIO35
+    reset_pin:
+      aw9523b_id: aw9523b_hub
+      number: 9
+    cs_pin:
+      number: GPIO3
+      ignore_strapping_warning: true
+    show_test_card: true
+    data_rate: 40MHz
+    invert_colors: true
+
+touchscreen:
+  - platform: ft63x6
+    id: touch
+    i2c_id: bsp_bus
+    reset_pin:
+      aw9523b_id: aw9523b_hub
+      number: 0
+    calibration:
+      x_min: 0
+      x_max: 320
+      y_min: 0
+      y_max: 240
+
+esp32_camera:
+  name: "Camera"
+  icon: "mdi:camera"
+  i2c_id: bsp_bus
+  vsync_pin:
+    number: GPIO46
+    ignore_strapping_warning: true
+  href_pin: GPIO38
+  # X2 supplies the clock. ESPHome still requires an unused XCLK pin.
+  external_clock:
+    pin: GPIO6
+    frequency: 20MHz
+  pixel_clock_pin:
+    number: GPIO45
+    ignore_strapping_warning: true
+  data_pins: [GPIO39, GPIO40, GPIO41, GPIO42, GPIO15, GPIO16, GPIO48, GPIO47] # D0-D7
+  # GC0308 native resolution; QVGA was only a downscale of this.
+  resolution: 640x480
+  # Software JPEG encoding competes with audio and API processing.
+  max_framerate: 2.0 fps
+  frame_buffer_count: 1
+  frame_buffer_location: PSRAM
+  pixel_format: RGB565
+  # Keep VGA frames within the encoder buffer.
+  jpeg_quality: 20
+  brightness: 1
+  contrast: 1
+  saturation: 0
+  wb_mode: AUTO
+  special_effect: NONE
+  # Exposure and gain stay manual with the values tuned on this module; AUTO
+  # would re-converge after any scene change.
+  aec_mode: manual
+  aec_value: 800
+  agc_mode: manual
+  agc_value: 30

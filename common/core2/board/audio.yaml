@@ -1,0 +1,133 @@
+# The onboard audio inputs leave the GPIO0/12/2 boot straps undriven.
+i2s_audio:
+  - id: i2s_spk
+    i2s_lrclk_pin:
+      number: GPIO0
+      ignore_strapping_warning: true
+    i2s_bclk_pin:
+      number: GPIO12
+      ignore_strapping_warning: true
+
+speaker:
+  # Hardware output: NS4168 over I2S
+  - platform: i2s_audio
+    id: hw_speaker
+    i2s_audio_id: i2s_spk
+    i2s_dout_pin:
+      number: GPIO2
+      ignore_strapping_warning: true
+    dac_type: external
+    sample_rate: 48000
+    bits_per_sample: 16bit
+    # The amp is mono; `mono` still clocks both slots of the I2S frame with the
+    # same sample, which is what NS4168 expects on LRCK.
+    channel: mono
+
+  # One physical amplifier cannot carry both a music stream and an announcement,
+  # and the media player refuses to point both pipelines at the same speaker, so
+  # the two are mixed here. 16-bit mono is all the NS4168 reproduces.
+  - platform: mixer
+    id: audio_mixer
+    output_speaker: hw_speaker
+    num_channels: 1
+    bits_per_sample: 16
+    task_stack_in_psram: true
+    source_speakers:
+      - id: media_speaker_mix       # Music/radio streams (duckable)
+        timeout: 10s
+        buffer_duration: 100ms
+      - id: tts_speaker_mix         # Announcements (never ducked)
+        timeout: 10s
+        buffer_duration: 100ms
+
+  - platform: resampler
+    id: media_speaker               # Music/radio -> 48kHz
+    output_speaker: media_speaker_mix
+    task_stack_in_psram: true
+
+  - platform: resampler
+    id: tts_speaker                 # Announcements -> 48kHz
+    output_speaker: tts_speaker_mix
+    task_stack_in_psram: true
+
+media_player:
+  - platform: speaker
+    id: speaker_media_player
+    name: "Media Player"
+    task_stack_in_psram: true
+    media_pipeline:
+      speaker: media_speaker
+      sample_rate: 48000
+      format: FLAC
+    announcement_pipeline:
+      speaker: tts_speaker
+      sample_rate: 48000
+      format: FLAC
+
+
+# GPIO0 is LRCK during playback and PDM CLK during capture.
+# The shared I2S controller serializes the two modes.
+microphone:
+  - platform: i2s_audio
+    id: mic
+    i2s_audio_id: i2s_spk
+    i2s_din_pin: GPIO34
+    adc_type: external
+    pdm: true
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    channel: right
+    on_data:
+      # The audio task produces little-endian signed 16-bit samples.
+      - lambda: |-
+          int peak = id(mic_peak).load();
+          for (size_t i = 1; i < x.size(); i += 2) {
+            const int16_t sample = x[i - 1] | (x[i] << 8);
+            peak = std::max(peak, std::abs(int(sample)));
+          }
+          id(mic_peak).store(peak);
+
+globals:
+  - id: mic_peak
+    type: std::atomic<int>
+
+sensor:
+  - platform: template
+    id: mic_test_result
+    name: "Microphone Test Peak"
+    entity_category: diagnostic
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    update_interval: never
+
+button:
+  - platform: template
+    name: "Test Microphone"
+    entity_category: diagnostic
+    on_press:
+      - script.execute: test_microphone
+
+script:
+  - id: test_microphone
+    mode: single
+    then:
+      - if:
+          condition:
+            and:
+              - speaker.is_stopped: hw_speaker
+              - not:
+                  microphone.is_capturing: mic
+          then:
+            - lambda: 'id(mic_peak).store(-1);'
+            - microphone.capture: mic
+            - delay: 3s
+            - microphone.stop_capture: mic
+            - sensor.template.publish:
+                id: mic_test_result
+                state: !lambda |-
+                  const int peak = id(mic_peak).load();
+                  return peak < 0 ? NAN : peak * (100.0f / 32768.0f);
+          else:
+            - logger.log:
+                level: WARN
+                format: "Stop audio before testing the microphone"
