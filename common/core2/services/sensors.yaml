@@ -1,0 +1,94 @@
+esphome:
+  on_boot:
+    - priority: 550
+      then:
+        # Seed the system clock from the RTC before the network is up.
+        # 550 rather than the DATA priority (600): the BM8563's own setup() runs
+        # at 600 and is registered later than this trigger, so at equal priority
+        # the read would race the control-register write that starts the
+        # oscillator. Above 500 so it still lands before the backlight.
+        - bm8563.read_time:
+
+time:
+  # BM8563 on the internal bus. ESPHome writes it once Home Assistant syncs and
+  # reads it back at boot, so the clock survives a power cycle.
+  - platform: bm8563
+    id: rtc
+    i2c_id: bsp_bus
+    update_interval: never
+
+  - platform: homeassistant
+    on_time_sync:
+      then:
+        - bm8563.write_time:
+
+sensor:
+  - platform: mpu6886
+    i2c_id: bsp_bus
+    address: 0x68
+    update_interval: 200ms
+    accel_x:
+      name: "Acceleration X"
+    accel_y:
+      name: "Acceleration Y"
+    accel_z:
+      name: "Acceleration Z"
+    gyro_x:
+      name: "Gyroscope X"
+    gyro_y:
+      name: "Gyroscope Y"
+    gyro_z:
+      name: "Gyroscope Z"
+    temperature:
+      name: "IMU Temperature"
+
+  - platform: wifi_info
+    channel:
+      name: "Wi-Fi Channel"
+
+  # ESPHome runtime diagnostics. Byte-valued sensors are converted to kB here so
+  # the frontend never shows raw multi-hundred-thousand values.
+  - platform: debug
+    free:
+      name: "Free Heap"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    block:
+      name: "Largest Free Heap Block"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    min_free:
+      name: "Minimum Free Heap"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    psram:
+      name: "Free PSRAM"
+      unit_of_measurement: kB
+      accuracy_decimals: 1
+      filters:
+        - multiply: 0.0009765625
+    fragmentation:
+      name: "Heap Fragmentation"
+    loop_time:
+      name: "Loop Time"
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      name: "IP Address"
+    ssid:
+      name: "Wi-Fi SSID"
+    bssid:
+      name: "Wi-Fi BSSID"
+    mac_address:
+      name: "Wi-Fi MAC Address"
+    dns_address:
+      name: "DNS Address"
+    power_save_mode:
+      name: "Wi-Fi Power Save Mode"

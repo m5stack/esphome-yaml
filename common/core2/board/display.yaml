@@ -1,0 +1,65 @@
+esphome:
+  on_boot:
+    - priority: 500
+      then:
+        # Light the panel only after the display and touch drivers have run their
+        # setup(), so the backlight never comes up over an uninitialised panel.
+        - light.turn_on:
+            id: lcd_backlight
+            brightness: 80%
+
+light:
+  - platform: monochromatic
+    id: lcd_backlight
+    name: "LCD Backlight"
+    icon: "mdi:television"
+    output: lcd_backlight_output
+    # Stays dark through setup() on purpose: the boot trigger turns it on after
+    # the panel is initialised, so the saved brightness is not restored here.
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 250ms
+
+display:
+  - platform: mipi_spi
+    id: lcd
+    model: M5CORE2
+    spi_id: spi_bus
+    # Both are already the model's defaults; naming them here keeps the
+    # strapping-pin acknowledgement next to the pins it is about.
+    cs_pin:
+      number: GPIO5
+      ignore_strapping_warning: true
+    dc_pin:
+      number: GPIO15
+      ignore_strapping_warning: true
+    show_test_card: true
+
+touchscreen:
+  - platform: ft63x6
+    id: touch
+    i2c_id: bsp_bus
+    display: lcd
+    interrupt_pin: GPIO39
+
+    # The A/B/C strip lies below the visible 240 rows. Use raw coordinates.
+    on_update:
+      - lambda: |-
+          bool down[3]{};
+          for (const auto &p : touches) {
+            if ((p.state & 3) && p.y_raw >= 240 && p.x_raw >= 0 && p.x_raw < 320)
+              down[p.x_raw * 3 / 320] = true;
+          }
+          id(button_a).publish_state(down[0]);
+          id(button_b).publish_state(down[1]);
+          id(button_c).publish_state(down[2]);
+
+binary_sensor:
+  - platform: template
+    id: button_a
+    name: "Button A"
+  - platform: template
+    id: button_b
+    name: "Button B"
+  - platform: template
+    id: button_c
+    name: "Button C"

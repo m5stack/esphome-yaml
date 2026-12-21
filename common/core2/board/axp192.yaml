@@ -1,0 +1,342 @@
+external_components:
+  # The fork exposes PMIC rails through the regulator platform.
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp_base, axp192, regulator]
+    refresh: 0s
+
+# --- Power management -------------------------------------------------------
+# Core2 v1.0 power tree (CORE2_V1.0_SCH.pdf), as far as software can see it:
+#
+#   DCDC1  3.35V   MCU_VDD  - ESP32, flash, PSRAM, internal I2C pull-ups
+#   DCDC3  2.4-3.3V LCD_BL  - panel LED_A (the backlight), via L2 + R17
+#   LDO2   3.30V   PERI_VDD - panel logic, touch controller, TF card socket
+#   LDO3   2.00V   VIB_MOTOR- vibration motor, switched by the LDO enable
+#   LDOIO0 3.30V   BUS_PW_EN- GPIO0 in LDO mode: pulls N_VBUSEN high
+#   EXTEN          BST_EN   - enables the SY7088 5 V boost that feeds BUS_5V
+#
+# AXP192 GPIOs, all fixed by the board:
+#
+#   GPIO0  BUS_PW_EN  tied to N_VBUSEN (pin 6) as well: high = do not take VBUS
+#                     in, i.e. the M-Bus 5 V output is allowed to drive the rail
+#   GPIO1  SYS_LED    green power LED, active low, PWM-capable
+#   GPIO2  SPK_EN     NS4168 /SD, low = amplifier shut down
+#   GPIO3  -          not wired
+#   GPIO4  LCD_RST    NMOS open drain, shared by the panel and the touch controller
+#
+# The AXP192 has no chip ID register and its IRQ line is not wired on this board,
+# so events are polled from the status registers instead.
+axp192:
+  id: pmu
+  i2c_id: bsp_bus
+  update_interval: 30s
+  event_poll_interval: 100ms
+
+regulator:
+  - platform: axp192
+    axp_id: pmu
+    # `always_on` implies `boot_on`, so both rails are set to their voltage and
+    # switched on during setup() at HARDWARE priority and nothing may switch them
+    # off afterwards. DCDC1 is the SoC's own supply; LDO2 has to be up before the
+    # display and touch drivers run, and it also feeds the TF slot.
+    always_on: true
+    rails:
+      - id: rail_dcdc1
+        rail: DCDC1
+        voltage: 3350mV   # matches M5's factory firmware (AXP192.cpp)
+      - id: rail_ldo2
+        rail: LDO2
+        voltage: 3300mV   # panel logic + touch + TF card
+
+output:
+  # Backlight. The panel's LED_A is fed from DCDC3 through L2/R17, so dimming is
+  # done by moving the converter voltage - the same thing M5's `ScreenBreath()`
+  # does (2.4 V .. 3.3 V). A level of 0 switches DCDC3 off.
+  - platform: axp192
+    id: lcd_backlight_output
+    axp_id: pmu
+    rail: DCDC3
+    min_voltage: 2400
+    max_voltage: 3300
+
+
+esphome:
+  on_boot:
+    - priority: 650
+      then:
+        # LDO3 is the vibration motor's supply, and it is a plain LDO: the only
+        # control is on/off, so its voltage has to be preset. M5's firmware uses
+        # 2.0 V (`SetLDOVoltage(3, 2000)`); the chip's own default sits at the
+        # bottom of the LDO range, which barely turns the motor.
+        # Above DATA (600) so the voltage is in place before the `Vibration Motor`
+        # switch is ever written.
+        - lambda: |-
+            if (const auto *rail = id(pmu)->find_rail("LDO3"); rail != nullptr) {
+              if (!id(pmu)->set_rail_voltage_nearest(rail, 2000)) {
+                ESP_LOGW("bsp", "Could not set LDO3 to 2000 mV");
+              }
+            }
+
+display:
+  - id: !extend lcd
+    reset_pin:
+      axp192: pmu
+      number: 4
+
+binary_sensor:
+  # PMIC status
+  - platform: axp192
+    axp_id: pmu
+    vbus_present:
+      id: vbus_present
+      name: "USB VBUS"
+    acin_present:
+      id: five_volt_input
+      # ACIN has two pins on this board: pin 32 from USB_5V and pin 33 from
+      # BUS_5V. The chip ORs them, so this means "5 V arrives from the USB port or
+      # from the M-Bus", and it is what the BUS-output interlock below reads.
+      name: "5V Input Present"
+    battery_charging:
+      name: "Battery Charging"
+    battery_present:
+      name: "Battery Present"
+      entity_category: diagnostic
+
+sensor:
+  - platform: axp192
+    axp_id: pmu
+    # AXP192 estimates charge from cell voltage and charging current.
+    battery_level:
+      name: "Battery Level"
+    battery_voltage:
+      id: battery_voltage
+      name: "Battery Voltage"
+    battery_charge_current:
+      name: "Battery Charge Current"
+    battery_discharge_current:
+      name: "Battery Discharge Current"
+    battery_power:
+      name: "Battery Power"
+    vbus_voltage:
+      name: "VBUS Voltage"
+    acin_voltage:
+      # Same node as `acin_present`: whichever of USB_5V / BUS_5V is higher.
+      name: "5V Input Voltage"
+    aps_voltage:
+      name: "APS Voltage"
+    die_temperature:
+      name: "AXP192 Temperature"
+
+script:
+  # Applies the M-Bus 5 V output. The two bits are not independent: LDOIO0 pulls
+  # N_VBUSEN high (telling the PMIC to stop taking VBUS in) and only then may the
+  # SY7088 boost be switched onto BUS_5V. Doing it the other way round puts the
+  # boost in parallel with whatever is feeding VBUS.
+  #
+  # Refused while the board is on USB (`vbus_present`) or when 5 V already
+  # reaches ACIN (`acin_present`): in the first case the rail is fed from the
+  # other end, in the second two supplies would meet. This mirrors what M5's
+  # `SetBusPowerMode()` decides at boot.
+  - id: bus_power_apply
+    mode: restart
+    parameters:
+      enable: bool
+    then:
+      - if:
+          condition:
+            lambda: 'return enable;'
+          then:
+            - if:
+                condition:
+                  # A cable may have been inserted since the last sensor update.
+                  lambda: |-
+                    auto *pmic = id(pmu);
+                    const auto *usb = pmic->find_status_flag("vbus_present");
+                    const auto *acin = pmic->find_status_flag("acin_present");
+                    return !usb || !acin || !pmic->update_status() ||
+                           pmic->status_bit(usb->bit) || pmic->status_bit(acin->bit);
+                then:
+                  - logger.log:
+                      format: "M-Bus 5V output refused: input power present or PMIC status unavailable"
+                      level: WARN
+                else:
+                  # N_VBUSEN first, then the boost, with a gap so the PMIC has
+                  # seen the level change before the rail moves.
+                  - switch.turn_on: bus_power_select
+                  - delay: 20ms
+                  - switch.turn_on: bus_5v_boost
+          else:
+            # Reverse order: drop the boost, let the rail bleed down, then hand
+            # VBUS back to the PMIC.
+            - switch.turn_off: bus_5v_boost
+            - delay: 20ms
+            - switch.turn_off: bus_power_select
+
+switch:
+  # --- PMU rails that are actuators, not supplies ---------------------------
+  # The two halves of the M-Bus 5 V output. They stay `internal` because the
+  # order matters more than the bits; `M-Bus 5V Output` below owns the sequence.
+  - platform: axp192
+    id: bus_power_select
+    axp_id: pmu
+    rail: LDOIO0        # GPIO0 in LDO mode -> N_VBUSEN high
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  - platform: axp192
+    id: bus_5v_boost
+    axp_id: pmu
+    rail: EXTEN         # SY7088 boost -> BUS_5V
+    internal: true
+    restore_mode: ALWAYS_OFF
+
+  - platform: template
+    id: bus_5v_output
+    name: "M-Bus 5V Output"
+    icon: "mdi:power-plug"
+    # Read the two real bits back instead of trusting the request: a refused
+    # change then never leaves a stale value in the frontend.
+    lambda: 'return id(bus_power_select)->state && id(bus_5v_boost)->state;'
+    turn_on_action:
+      - script.execute:
+          id: bus_power_apply
+          enable: true
+    turn_off_action:
+      - script.execute:
+          id: bus_power_apply
+          enable: false
+
+  - platform: axp192
+    id: vibration_motor
+    name: "Vibration Motor"
+    icon: "mdi:vibrate"
+    axp_id: pmu
+    rail: LDO3          # 2.0 V, the motor rail
+    restore_mode: ALWAYS_OFF
+
+  # --- AXP192 GPIOs ---------------------------------------------------------
+  - platform: gpio
+    id: power_led
+    name: "Power LED"
+    icon: "mdi:led-on"
+    pin:
+      axp192: pmu
+      number: 1
+      mode: OUTPUT
+      # NMOS open drain: pulling the pin low is what lights the green LED.
+      inverted: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+  - platform: gpio
+    id: speaker_enable
+    name: "Speaker Enable"
+    icon: "mdi:speaker"
+    pin:
+      axp192: pmu
+      number: 2
+      mode: OUTPUT
+    # High releases NS4168's /SD. The amp is left enabled so the media player
+    # works without a second step; turn it off to silence the idle hiss.
+    restore_mode: RESTORE_DEFAULT_ON
+
+  # --- AXP192 chip settings -------------------------------------------------
+  # No restore mode on these: the entity reports what the chip holds after a
+  # power cycle instead of forcing a value at boot.
+  - platform: axp192
+    axp_id: pmu
+    charging:
+      name: "Charging"
+    # The coulomb counter has to run to be meaningful; M5's firmware enables it
+    # unconditionally.
+    gauge:
+      name: "Coulomb Counter"
+      restore_mode: ALWAYS_ON
+    battery_monitor:
+      name: "Battery Monitor"
+    over_temperature_shutdown:
+      name: "Over Temperature Shutdown"
+    # Only meaningful with the BUS output on: it holds VBUS above 4.0 V while
+    # the boost is driving the rail.
+    vbus_vhold_enable:
+      name: "VBUS VHOLD"
+
+# --- Selects ----------------------------------------------------------------
+select:
+  # These run their setup() at DATA priority, i.e. after the PMIC hub is up and
+  # before the boot trigger. The charge target is not guaranteed to be 4.2 V
+  # straight after a power cycle, so `initial_option` pins it.
+  - platform: axp192
+    axp_id: pmu
+    charge_current:
+      name: "Charge Current"
+      # The cell is 390 mAh; 360 mA is the closest step to 1C in this chip's
+      # 16-step table (100, 190, 280, 360, ... mA).
+      initial_option: 360mA
+    charge_voltage:
+      name: "Charge Voltage"
+      initial_option: 4.2V
+    charge_termination_current:
+      name: "Charge Termination Current"
+    vbus_current_limit:
+      name: "VBUS Current Limit"
+    vbus_vhold:
+      name: "VBUS VHOLD Level"
+    vbus_valid_voltage:
+      name: "VBUS Valid Level"
+    precharge_timeout:
+      name: "Precharge Timeout"
+    constant_current_timeout:
+      name: "Constant Current Timeout"
+    # Power key timings. The long press and the off time are the two a user
+    # actually feels; the on time only sets how long a press must last to start
+    # the board.
+    power_key_on_time:
+      name: "Power Key On Time"
+    power_key_long_press:
+      name: "Power Key Long Press"
+    power_key_off_time:
+      name: "Power Key Off Time"
+    # RTC backup cell (BT1) charging. 3.1 V / 50 uA is the gentlest setting and
+    # all a BM8563 needs.
+    backup_battery_voltage:
+      name: "RTC Backup Battery Voltage"
+    backup_battery_current:
+      name: "RTC Backup Battery Current"
+
+number:
+  - platform: axp192
+    axp_id: pmu
+    # Below this the PMIC cuts the board off. 3.0 V is what M5's firmware uses
+    # and the chip's own default; the entity restores whatever was set last.
+    voff_voltage:
+      name: "Shutdown Voltage"
+
+# --- PMU events -------------------------------------------------------------
+event:
+  - platform: axp192
+    axp_id: pmu
+    name: "PMU Event"
+    # The IRQ line is not wired on this board, so these come from the status
+    # registers read every `event_poll_interval` (100 ms).
+    events:
+      - power_key_short_press
+      - power_key_long_press
+      - vbus_insert
+      - vbus_remove
+      - acin_insert
+      - acin_remove
+      - battery_insert
+      - battery_remove
+      - battery_charge_started
+      - battery_charge_done
+    on_event:
+      - logger.log:
+          format: "AXP192 event: %s"
+          args: [event_type.c_str()]
+
+button:
+  - platform: axp192
+    axp_id: pmu
+    shutdown:
+      name: "Power Off"
+    reset_gauge:
+      name: "Reset Fuel Gauge"
