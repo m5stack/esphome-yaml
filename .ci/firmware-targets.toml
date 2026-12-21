@@ -85,6 +85,16 @@ title = "StamPLC"
 build = false
 
 [[firmware]]
+config = "examples/kit/core2-bsp-v1-rev0.factory.yaml"
+asset = "m5stack-core2-bsp-v1.0"
+title = "Core2 V1.0 BSP"
+
+[[firmware]]
+config = "examples/kit/core2-bsp-v1-rev1.factory.yaml"
+asset = "m5stack-core2-bsp-v1.1"
+title = "Core2 V1.1 BSP"
+
+[[firmware]]
 config = "examples/kit/cores3-base-bsp.factory.yaml"
 asset = "m5stack-cores3-bsp"
 title = "CoreS3 BSP"
