@@ -1,0 +1,73 @@
+# M5Dial configuration: board/core.yaml
+
+esphome:
+  name: m5dialv1-1-esphome
+  friendly_name: M5DialV1.1-ESPHome
+  libraries:
+    - "JPEGDEC=https://github.com/esphome-libs/JPEGDEC#1.8.4-esphome.4"
+  includes: [../include/dial_ui.h, ../include/dial_input_capture.h, ../include/dial_camera_worker.h, ../include/dial_logic.h]
+  build_flags: ["-DUSE_WIFI_AP_PERSISTENT"]
+  on_boot:
+    - priority: 1000
+      then:
+        - output.turn_on: power_hold
+    - priority: -100
+      then:
+        - lambda: |-
+            // Migrate once before UI starts, so on_value cannot schedule a reboot.
+            if (!id(music_manual_migrated)) {
+              std::string previous = id(music_player_saved).state;
+              if (previous.empty()) {
+                uint32_t key = id(binding_music).get_preference_hash();
+                key += 96u << 4;
+                key += fnv1_hash(id(binding_music).traits.get_pattern_c_str()) << 6;
+                esphome::template_::TextSaver<96> legacy;
+                #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+                // ESPHome 2026.12 moved entity preferences to a new key scheme and
+                // TextSaver::setup() now takes (new_key, old_key, value). Keep reading
+                // the same legacy slot by passing the same key for both ids.
+                legacy.setup(key, key, previous);
+                #else
+                legacy.setup(key, previous);
+                #endif
+              }
+              if (id(binding_music).state.empty() && !previous.empty()) {
+                auto restore = id(binding_music).make_call();
+                restore.set_value(previous);
+                restore.perform();
+              }
+              if (esphome::global_preferences->sync()) id(music_manual_migrated) = true;
+            }
+            dial.start(id(surface)->obj, {{
+              {id(ic_settings_48), id(ic_settings_96)},
+              {id(ic_light_48), id(ic_light_96)},
+              {id(ic_fan_48), id(ic_fan_96)},
+              {id(ic_ac_48), id(ic_ac_96)},
+              {id(ic_music_48), id(ic_music_96)},
+              {id(ic_camera_48), id(ic_camera_96)}
+            }}, {id(halo_light), id(color_light), id(halo_fan), id(color_fan), id(ui_prev_w), id(ui_next_w), id(ui_play_w), id(ui_pause_w)}, id(dial_font)->get_lv_font(), id(value_font)->get_lv_font(), id(weekday_font)->get_lv_font(),
+                id(dial_api), id(dial_rtc), id(ha_clock), id(backlight));
+            dial.setting_write = [](int row, int value) {
+              if (row == 0) id(cfg_sleep).make_call().set_value(value).perform();
+              if (row == 1) id(cfg_brightness).make_call().set_value(value).perform();
+              if (row == 2) id(cfg_delay).make_call().set_value(value).perform();
+            };
+            dial.bind(6, id(music_binding).state);
+            dial.bind(1, id(binding_light).state);
+            dial.bind(2, id(binding_fan).state);
+            dial.bind(3, id(binding_ac).state);
+            dial.bind(4, id(binding_music).state);
+            dial.bind(5, id(binding_camera).state);
+            id(dial_rtc).read_time();
+
+esp32:
+  variant: esp32s3
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+    components:
+      - name: espressif/esp-dsp
+        ref: 1.8.2
+
+preferences:
+  flash_write_interval: 5s

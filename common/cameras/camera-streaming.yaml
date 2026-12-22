@@ -1,0 +1,31 @@
+switch:
+  - platform: template
+    id: camera_streaming
+    name: "Camera Streaming"
+    icon: mdi:video
+    optimistic: true
+    restore_state: none
+    initial_state: ON
+    turn_on_action:
+      - lambda: |-
+          if (id(cam_streaming)) return;
+          id(cam_streaming) = true;
+          // Same conversion as esp32_camera codegen: idle 0 fps disables idle captures.
+          constexpr float idle_fps = ${cam_idle_fps};
+          id(cam).set_max_update_interval(
+              static_cast<uint32_t>(1000.0f / ${cam_max_fps}));
+          id(cam).set_idle_update_interval(
+              idle_fps > 0 ? static_cast<uint32_t>(1000.0f / idle_fps) : 0);
+          ESP_LOGI("cam_ctl", "camera streaming enabled");
+    turn_off_action:
+      - lambda: |-
+          if (!id(cam_streaming)) return;
+          id(cam_streaming) = false;
+          id(cam).set_idle_update_interval(0);
+          id(cam).set_max_update_interval(UINT32_MAX);
+          ESP_LOGI("cam_ctl", "camera streaming paused");
+
+globals:
+  - id: cam_streaming
+    type: bool
+    initial_value: "true"

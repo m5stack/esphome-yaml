@@ -1,0 +1,56 @@
+esphome:
+  min_version: 2026.11.0
+  name: switchc6
+  friendly_name: M5Stack SwitchC6
+  name_add_mac_suffix: true
+
+esp32:
+  variant: esp32
+  framework:
+    type: esp-idf
+
+logger:
+  level: VERBOSE
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+external_components:
+  - source: github://m5stack/esphome-yaml/components
+    components: m5stack_switchc6
+    refresh: 0s
+
+provisioning:
+  timeout: 15min
+
+wifi:
+  ap:
+    ssid: "Switch Fallback Hotspot"
+
+improv_serial:
+improv_ble:
+  authorizer: none
+
+captive_portal:
+
+
+espnow:
+  id: espnow1
+  auto_add_peer: true
+  peers:
+    - AA:BB:CC:DD:EE:FF
+  on_broadcast:
+    - lambda: |-
+        id(sw1).handle_broadcast(data, size);
+
+switch:
+  - platform: m5stack_switchc6
+    id: sw1
+    name: "SwitchC6 Device 1"
+    espnow_id: espnow1
+    mac_address: "AA:BB:CC:DD:EE:FF"
+    retry_count: 40
+    retry_interval: 300

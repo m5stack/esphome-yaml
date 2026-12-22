@@ -1,0 +1,25 @@
+# Microphone level-meter bindings for the Tab5 HMI assistant sheet.
+
+interval:
+  - interval: 60ms
+    then:
+      - lambda: |-
+          static const int base_height[7] = {12, 22, 32, 44, 32, 22, 12};
+          lv_obj_t *bars[7] = {id(voice_bar_1), id(voice_bar_2), id(voice_bar_3), id(voice_bar_4),
+                               id(voice_bar_5), id(voice_bar_6), id(voice_bar_7)};
+
+          float level = 0.0f;
+          if (id(voice_phase) == 1) {
+            const float db = id(mic_level_rms).state;
+
+            if (!isnan(db)) {
+              level = (db + 50.0f) / 35.0f;
+              level = fminf(1.0f, fmaxf(0.0f, level));
+              level = powf(level, 0.55f);
+            }
+          }
+          for (int i = 0; i < 7; i++) {
+            const int height = (int) (base_height[i] * (0.18f + 0.82f * level));
+            if (lv_obj_get_height(bars[i]) != height)
+              lv_obj_set_height(bars[i], height);
+          }

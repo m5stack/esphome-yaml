@@ -1,0 +1,34 @@
+# M5Stack Unit AC Measure: https://docs.m5stack.com/en/unit/ACMeasure
+# Compile test on a dummy host; this is not flashable firmware.
+
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-ac-measure
+      friendly_name: Unit ACMeasure
+  i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
+
+external_components:
+  # Not upstream yet; feat-m5stack-unit-acmeasure carries only this component, on the
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-acmeasure
+    components: [m5stack_unit_acmeasure]
+
+m5stack_unit_acmeasure:
+  id: acmeasure1
+  i2c_id: i2c_bus
+  address: 0x42
+  update_interval: 2s
+  voltage:
+    name: AC Voltage
+  current:
+    name: AC Current
+  power:
+    name: Active Power
+  apparent_power:
+    name: Apparent Power
+  power_factor:
+    name: Power Factor
+  energy:
+    name: Energy

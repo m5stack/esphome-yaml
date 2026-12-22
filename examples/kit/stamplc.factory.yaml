@@ -1,13 +1,13 @@
 esphome:
   name: stamplc
   friendly_name: 'M5Stack STAMPLC'
-  min_version: 2025.8.0
+  min_version: 2026.11.0
   on_boot:
     - then:
         rx8130.read_time:
   project:
     name: m5stack.stamplc
-    version: 2026.3.0
+    version: 2026.11.0
 
 # Import external components...
 external_components:
@@ -28,13 +28,17 @@ ota:
 #Enable logging
 logger:
 
+provisioning:
+  timeout: 15min
+
 improv_serial:
 
-esp32_improv:
+improv_ble:
   authorizer: none
 
 # Enable Home Assistant API
 api:
+  encryption:
 
 wifi:
   id: wifi_1
@@ -419,15 +423,13 @@ display:
   platform: mipi_spi
   id: vdu
   model: ST7789V
-  transform: 
-    swap_xy: True
-    mirror_x: True
-    mirror_y: False
+  # StamPLC uses a 135x240 ST7789V2 panel with a landscape rotation.
+  rotation: 90
   dimensions:
-    width: 240
+    width: 135
     height: 240
-    offset_width: 42
-    offset_height: 55
+    offset_width: 52
+    offset_height: 40
   dc_pin: GPIO06
   cs_pin: GPIO12
   invert_colors: true

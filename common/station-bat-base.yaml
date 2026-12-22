@@ -1,0 +1,665 @@
+substitutions:
+  # Measured no-load current shift (A) when U10 raises the INA199 inputs to 5 V.
+  usb_on_offset_a: "0.045"
+  # B ports have one bidirectional pin and one input-only pin each.
+  port_b1_io: GPIO25
+  port_b1_in: GPIO35
+  port_b2_io: GPIO26
+  port_b2_in: GPIO36
+  # Match the attached UART units.
+  port_c1_baud: "9600"
+  port_c2_baud: "9600"
+
+esphome:
+  min_version: 2026.12.0
+  name: station-bat
+  friendly_name: M5Stack Station-BAT
+  name_add_mac_suffix: true
+  on_boot:
+    # After the PMIC and before the key timing selects, apply M5Station defaults.
+    - priority: 850
+      then:
+        - lambda: |-
+            if (id(pmu).is_failed()) return;
+            if (!id(pmu).write_byte(0x32, 0x46))
+              ESP_LOGW("station", "Battery detection setup failed");
+            if (!id(pmu).write_byte(0x39, 0xFC))
+              ESP_LOGW("station", "Charge temperature threshold setup failed");
+            // The timing selects leave PEK control bits 3 and 2 untouched.
+            uint8_t pek;
+            if (!id(pmu).read_byte(0x36, &pek) || !id(pmu).write_byte(0x36, pek | 0x0C))
+              ESP_LOGW("station", "Power key setup failed");
+    # R54/R55 bias INA199 REF at half MCU_VDD. Sample before USB power restores.
+    - priority: 590
+      then:
+        - lambda: |-
+            id(usb_zero_v) = id(usb_current).sample();
+            ESP_LOGI("station", "USB-A current zero: %.3f V", id(usb_zero_v));
+    - priority: 550
+      then:
+        - bm8563.read_time:
+
+globals:
+  - id: usb_zero_v
+    type: float
+    initial_value: 'NAN'
+
+esp32:
+  variant: esp32
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    advanced:
+      # SRAM1 provides IRAM headroom for Wi-Fi and lwIP on ESP32 rev3+.
+      sram1_as_iram: true
+      minimum_chip_revision: 3.0
+      adc_oneshot_in_iram: true
+    sdkconfig_options:
+      CONFIG_ESP_WIFI_IRAM_OPT: "y"
+      CONFIG_ESP_WIFI_RX_IRAM_OPT: "y"
+      CONFIG_LWIP_IRAM_OPTIMIZATION: "y"
+
+logger:
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+wifi:
+  ap:
+
+external_components:
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp_base, axp192, regulator]
+    refresh: 0s
+
+i2c:
+  - id: i2c_bus
+    sda: GPIO21
+    scl: GPIO22
+    frequency: 400kHz
+  # A1 and A2 share both signals and the power enable.
+  - id: port_a
+    sda: GPIO32
+    scl: GPIO33
+    scan: false
+
+uart:
+  - id: port_c1
+    tx_pin: GPIO14
+    rx_pin: GPIO13
+    baud_rate: ${port_c1_baud}
+  - id: port_c2
+    tx_pin: GPIO17
+    rx_pin: GPIO16
+    baud_rate: ${port_c2_baud}
+
+axp192:
+  id: pmu
+  i2c_id: i2c_bus
+  address: 0x34
+
+select:
+  - platform: axp192
+    power_key_on_time:
+      id: station_key_on_time
+      internal: true
+      initial_option: 512ms
+    power_key_long_press:
+      id: station_key_long_press
+      internal: true
+      initial_option: 1s
+    power_key_off_time:
+      id: station_key_off_time
+      internal: true
+      initial_option: 4s
+
+regulator:
+  - platform: axp192
+    boot_on: true
+    rails:
+      - id: mcu_vdd
+        rail: DCDC1
+        voltage: 3350mV
+      - id: boost_5v
+        rail: EXTEN
+      # Station v1.3 pulls the five Grove enables up to LDO2.
+      - id: grove_pullup
+        rail: LDO2
+        voltage: 3300mV
+
+output:
+  - platform: gpio
+    id: usb_enable
+    pin:
+      # U10 EN is active high. Keep input enabled for pad readback.
+      number: GPIO12
+      mode:
+        input: true
+        output: true
+      ignore_strapping_warning: true
+
+  - platform: axp192
+    id: backlight_voltage
+    rail: LDO3
+    min_voltage: 1800
+    max_voltage: 2800
+
+spi:
+  clk_pin: GPIO18
+  mosi_pin: GPIO23
+
+captive_portal:
+
+sensor:
+  - platform: mpu6886
+    i2c_id: i2c_bus
+    accel_x:
+      icon: mdi:axis-x-arrow
+      name: "MPU6886 Accel X"
+      id: imu_ax
+    accel_y:
+      icon: mdi:axis-y-arrow
+      name: "MPU6886 Accel Y"
+      id: imu_ay
+    accel_z:
+      icon: mdi:axis-z-arrow
+      name: "MPU6886 Accel Z"
+      id: imu_az
+    gyro_x:
+      icon: mdi:axis-x-rotate-clockwise
+      name: "MPU6886 Gyro X"
+    gyro_y:
+      icon: mdi:axis-y-rotate-clockwise
+      name: "MPU6886 Gyro Y"
+    gyro_z:
+      icon: mdi:axis-z-rotate-clockwise
+      name: "MPU6886 Gyro Z"
+    temperature:
+      name: "MPU6886 Temperature"
+      id: imu_temp
+    update_interval: 5s
+
+  - platform: axp192
+    battery_voltage:
+      name: Battery Voltage
+      id: bat_voltage
+    battery_level:
+      name: M5Station Battery Level
+      id: bat_level
+    battery_charge_current:
+      name: Battery Charge Current
+    battery_discharge_current:
+      name: Battery Discharge Current
+
+  # INA199A1 gain 50 across R44 (10 mOhm) gives 0.5 V/A.
+  - platform: adc
+    pin: GPIO34
+    id: usb_current
+    name: USB Current
+    attenuation: 12db
+    samples: 5
+    sampling_mode: avg
+    accuracy_decimals: 3
+    device_class: current
+    unit_of_measurement: A
+    update_interval: 1s
+    filters:
+      - lambda: |-
+          const float bias = id(usb_power).state ? ${usb_on_offset_a}f : 0.0f;
+          const float amps = (x - id(usb_zero_v)) * 2.0f - bias;
+          return fabsf(amps) < 0.010f ? 0.0f : amps;
+
+  - platform: ina3221
+    id: ina1
+    i2c_id: i2c_bus
+    address: 0x40
+    update_interval: 1s
+    channel_1:
+      shunt_resistance: 0.01
+      bus_voltage:
+        name: "P.A1 Bus Voltage"
+        id: v_a1
+      current:
+        name: "P.A1 Current"
+        id: i_a1
+    channel_2:
+      shunt_resistance: 0.01
+      bus_voltage:
+        name: "P.A2 Bus Voltage"
+        id: v_a2
+      current:
+        name: "P.A2 Current"
+        id: i_a2
+    channel_3:
+      shunt_resistance: 0.01
+      bus_voltage:
+        name: "P.B1 Bus Voltage"
+        id: v_b1
+      current:
+        name: "P.B1 Current"
+        id: i_b1
+
+  - platform: ina3221
+    id: ina2
+    i2c_id: i2c_bus
+    address: 0x41
+    update_interval: 1s
+    channel_1:
+      shunt_resistance: 0.01
+      bus_voltage:
+        name: "P.B2 Bus Voltage"
+        id: v_b2
+      current:
+        name: "P.B2 Current"
+        id: i_b2
+    channel_2:
+      shunt_resistance: 0.01
+      bus_voltage:
+        name: "P.C1 Bus Voltage"
+        id: v_c1
+      current:
+        name: "P.C1 Current"
+        id: i_c1
+    channel_3:
+      shunt_resistance: 0.01
+      bus_voltage:
+        name: "P.C2 Bus Voltage"
+        id: v_c2
+      current:
+        name: "P.C2 Current"
+        id: i_c2
+
+binary_sensor:
+  - platform: axp192
+    battery_present:
+      name: Battery Present
+    battery_charging:
+      name: Battery Charging
+    battery_discharging:
+      name: Battery Discharging
+
+  - platform: gpio
+    name: "Button1"
+    pin:
+      number: GPIO37
+      inverted: true
+  - platform: gpio
+    name: "Button2"
+    pin:
+      number: GPIO38
+      inverted: true
+  - platform: gpio
+    name: "Button3"
+    pin:
+      number: GPIO39
+      inverted: true
+
+switch:
+  - platform: axp192
+    charging:
+      name: Battery Charging Enabled
+      restore_mode: RESTORE_DEFAULT_ON
+
+  # Restore ports after the indicator lights have initialized.
+  - platform: gpio
+    name: Port A1 and A2 Power
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_a
+          brightness: 30%
+          red: 0%
+          green: 90%
+          blue: 40%
+    on_turn_off:
+      - light.turn_off: led_a
+    pin:
+      axp192: pmu
+      number: 0
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port B1 Power
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_b1
+          brightness: 30%
+          red: 0%
+          green: 55%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off: led_b1
+    pin:
+      axp192: pmu
+      number: 1
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port B2 Power
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_b2
+          brightness: 30%
+          red: 0%
+          green: 55%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off: led_b2
+    pin:
+      axp192: pmu
+      number: 2
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port C1 Power
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_c1
+          brightness: 30%
+          red: 100%
+          green: 45%
+          blue: 0%
+    on_turn_off:
+      - light.turn_off: led_c1
+    pin:
+      axp192: pmu
+      number: 3
+      mode: OUTPUT
+
+  - platform: gpio
+    name: Port C2 Power
+    restore_mode: RESTORE_DEFAULT_OFF
+    setup_priority: 798
+    on_turn_on:
+      - light.turn_on:
+          id: led_c2
+          brightness: 30%
+          red: 100%
+          green: 45%
+          blue: 0%
+    on_turn_off:
+      - light.turn_off: led_c2
+    pin:
+      axp192: pmu
+      number: 4
+      mode: OUTPUT
+
+  - platform: template
+    name: "USB Power"
+    id: usb_power
+    setup_priority: 580
+    restore_mode: RESTORE_DEFAULT_OFF
+    # Factory firmware enables the shared boost before asserting U10 EN.
+    turn_on_action:
+      - lambda: |-
+          if (!id(boost_5v).enable())
+            ESP_LOGW("station", "Could not enable the 5 V boost");
+      # Allow the boost to settle before connecting the USB load.
+      - delay: 20ms
+      - if:
+          condition:
+            lambda: |-
+              uint8_t control;
+              return id(pmu).read_byte(0x10, &control) && (control & 0x04);
+          then:
+            - output.turn_on: usb_enable
+            - delay: 5ms
+            - lambda: |-
+                const bool enabled = gpio_get_level(GPIO_NUM_12);
+                id(usb_power).publish_state(enabled);
+                ESP_LOGI("station", "USB-A EXTEN=1 GPIO12=%d", enabled);
+          else:
+            - logger.log:
+                level: WARN
+                format: "USB-A boost enable could not be verified"
+            - switch.turn_off: usb_power
+    turn_off_action:
+      - output.turn_off: usb_enable
+      - switch.template.publish:
+          id: usb_power
+          state: OFF
+    on_turn_on:
+      - light.turn_on:
+          id: led_usb
+          brightness: 30%
+          red: 70%
+          green: 20%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off: led_usb
+
+font:
+  - file: "gfonts://Share Tech Mono"
+    id: font_num
+    size: 16
+
+  - file: "gfonts://Share Tech Mono"
+    id: font_lbl
+    size: 13
+
+  - file: "gfonts://Share Tech Mono"
+    id: font_hdr
+    size: 11
+
+  - file: "gfonts://Share Tech Mono"
+    id: font_med
+    size: 14
+
+display:
+  - platform: st7789v
+    model: CUSTOM
+    width: 135
+    height: 240
+    # ST7789 native portrait window, before software rotation.
+    offset_height: 40
+    offset_width: 52
+    cs_pin:
+      number: GPIO5 # ST7789V display chip select
+      ignore_strapping_warning: true
+    dc_pin: GPIO19
+    reset_pin:
+      number: GPIO15 # ST7789V display reset
+      ignore_strapping_warning: true
+    rotation: 90
+    update_interval: 1s
+    lambda: |-
+      auto BLACK  = Color(0,   0,   0);
+      auto GREEN  = Color(0,   255, 110);
+      auto G_DIM  = Color(0,   150, 65);
+      auto G_DARK = Color(0,   45,  20);
+      auto CYAN   = Color(60,  220, 255);
+      auto AMBER  = Color(255, 190, 0);
+
+      it.fill(BLACK);
+
+      it.filled_rectangle(0, 0, 240, 18, G_DARK);
+      it.print(3, 3, id(font_hdr), G_DIM, "PWR");
+
+      auto t = id(bm8563_time).now();
+      if (t.is_valid()) {
+        char time_buf[8];
+        snprintf(time_buf, sizeof(time_buf), "%02d:%02d", t.hour, t.minute);
+        it.print(48, 2, id(font_med), GREEN, time_buf);
+      } else {
+        it.print(48, 3, id(font_hdr), G_DARK, "--:--");
+      }
+
+      char bat_buf[10];
+      if (!isnan(id(bat_level).state))
+        snprintf(bat_buf, sizeof(bat_buf), "%3.0f%%", id(bat_level).state);
+      else
+        snprintf(bat_buf, sizeof(bat_buf), "--%%");
+      it.print(185, 3, id(font_hdr), G_DIM, "BAT");
+      it.print(207, 1, id(font_med), GREEN, bat_buf);
+
+      it.horizontal_line(0, 18, 240, G_DARK);
+      it.vertical_line(120, 18, 88, G_DARK);
+
+      it.print(  2, 19, id(font_hdr), G_DIM, "CH");
+      it.print( 34, 19, id(font_hdr), G_DIM, "mA");
+      it.print( 78, 19, id(font_hdr), G_DIM, "V");
+      it.print(122, 19, id(font_hdr), G_DIM, "CH");
+      it.print(152, 19, id(font_hdr), G_DIM, "mA");
+      it.print(198, 19, id(font_hdr), G_DIM, "V");
+
+      it.horizontal_line(0, 30, 240, G_DARK);
+
+      const char* ch1[3] = {"A1", "B1", "C1"};
+      const char* ch2[3] = {"A2", "B2", "C2"};
+
+      float cur1[3] = { id(i_a1).state, id(i_b1).state, id(i_c1).state };
+      float vol1[3] = { id(v_a1).state, id(v_b1).state, id(v_c1).state };
+      float cur2[3] = { id(i_a2).state, id(i_b2).state, id(i_c2).state };
+      float vol2[3] = { id(v_a2).state, id(v_b2).state, id(v_c2).state };
+
+      for (int r = 0; r < 3; r++) {
+        int ry  = 31 + r * 24;
+        int ty  = ry + 3;
+        int chy = ty + 2;
+
+        if (r % 2 == 0) {
+          it.filled_rectangle(  1, ry, 118, 23, Color(0, 22, 10));
+          it.filled_rectangle(121, ry, 118, 23, Color(0, 22, 10));
+        }
+
+        it.print(2, chy, id(font_lbl), G_DIM, ch1[r]);
+
+        char ib[10];
+        if (!isnan(cur1[r])) {
+          float ma = cur1[r] * 1000.0f;
+          if (fabsf(ma) >= 100.0f)      snprintf(ib, sizeof(ib), "%.0f", ma);
+          else if (fabsf(ma) >= 10.0f)  snprintf(ib, sizeof(ib), "%.1f", ma);
+          else                           snprintf(ib, sizeof(ib), "%.2f", ma);
+        } else { snprintf(ib, sizeof(ib), "--"); }
+        it.print(34, ty, id(font_num), GREEN, ib);
+
+        char vb[10];
+        if (!isnan(vol1[r])) snprintf(vb, sizeof(vb), "%.2f", vol1[r]);
+        else                  snprintf(vb, sizeof(vb), "--");
+        it.print(78, ty, id(font_num), CYAN, vb);
+
+        it.print(122, chy, id(font_lbl), G_DIM, ch2[r]);
+
+        char ib2[10];
+        if (!isnan(cur2[r])) {
+          float ma = cur2[r] * 1000.0f;
+          if (fabsf(ma) >= 100.0f)      snprintf(ib2, sizeof(ib2), "%.0f", ma);
+          else if (fabsf(ma) >= 10.0f)  snprintf(ib2, sizeof(ib2), "%.1f", ma);
+          else                           snprintf(ib2, sizeof(ib2), "%.2f", ma);
+        } else { snprintf(ib2, sizeof(ib2), "--"); }
+        it.print(154, ty, id(font_num), GREEN, ib2);
+
+        char vb2[10];
+        if (!isnan(vol2[r])) snprintf(vb2, sizeof(vb2), "%.2f", vol2[r]);
+        else                  snprintf(vb2, sizeof(vb2), "--");
+        it.print(198, ty, id(font_num), CYAN, vb2);
+      }
+
+      it.horizontal_line(0, 103, 240, G_DARK);
+      it.filled_rectangle(0, 104, 240, 31, G_DARK);
+
+      bool usb_on = id(usb_power).state;
+      it.filled_circle(7, 113, 5, usb_on ? GREEN : Color(50, 50, 50));
+      it.print(15, 107, id(font_lbl), usb_on ? GREEN : G_DIM,
+               usb_on ? "USB ON" : "USB OFF");
+
+      if (!isnan(id(imu_temp).state)) {
+        char tb[10];
+        snprintf(tb, sizeof(tb), "%.1fC", id(imu_temp).state);
+        it.print(178, 105, id(font_num), AMBER, tb);
+      }
+
+      if (!isnan(id(imu_ax).state)) {
+        char imu[40];
+        snprintf(imu, sizeof(imu), "X%+.1f Y%+.1f Z%+.1f",
+                 id(imu_ax).state, id(imu_ay).state, id(imu_az).state);
+        it.print(4, 121, id(font_hdr), G_DIM, imu);
+      } else {
+        it.print(4, 121, id(font_hdr), G_DARK, "IMU: no data");
+      }
+
+time:
+  - platform: bm8563
+    id: bm8563_time
+    i2c_id: i2c_bus
+    update_interval: never
+
+  - platform: homeassistant
+    id: ha_time
+    on_time_sync:
+      then:
+        - bm8563.write_time:
+
+light:
+  - platform: monochromatic
+    id: lcd_backlight
+    name: LCD Backlight
+    output: backlight_voltage
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s
+
+  - platform: esp32_rmt_led_strip
+    channel_colors: GRB
+    pin: GPIO4
+    num_leds: 7
+    chipset: SK6812
+    internal: true
+    id: rgb_strip
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 0s
+
+  # Factory order follows the sockets around the case. A1 and A2 share power.
+
+  - platform: partition
+    id: led_a
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 0, to: 0}
+      - {id: rgb_strip, from: 6, to: 6}
+
+  - platform: partition
+    id: led_b1
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 1, to: 1}
+
+  - platform: partition
+    id: led_b2
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 5, to: 5}
+
+  - platform: partition
+    id: led_c1
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 2, to: 2}
+
+  - platform: partition
+    id: led_c2
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 4, to: 4}
+
+  - platform: partition
+    id: led_usb
+    internal: true
+    default_transition_length: 350ms
+    segments:
+      - {id: rgb_strip, from: 3, to: 3}

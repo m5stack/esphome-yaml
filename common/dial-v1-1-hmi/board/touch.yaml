@@ -1,0 +1,15 @@
+# M5Dial configuration: board/touch.yaml
+
+touchscreen:
+  - platform: ft63x6
+    id: dial_touch
+    i2c_id: dial_bus
+    address: 0x38
+    display: dial_display
+    update_interval: 16ms
+    on_touch:
+      - lambda: dial.touch_start(touch.x, touch.y);
+    on_update:
+      - lambda: if (!touches.empty() && touches[0].state == esphome::touchscreen::STATE_UPDATED) dial.touch_move(touches[0].x, touches[0].y);
+    on_release:
+      - lambda: dial.touch_end();

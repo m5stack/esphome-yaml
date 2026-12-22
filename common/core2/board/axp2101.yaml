@@ -1,0 +1,226 @@
+external_components:
+  # The fork exposes AXP2101 rails through the regulator platform.
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp_base, axp2101, regulator]
+    refresh: 0s
+
+axp2101:
+  id: pmu
+  i2c_id: bsp_bus
+  update_interval: 30s
+  event_poll_interval: 100ms
+
+esphome:
+  on_boot:
+    # Assert shared reset even on a warm restart. ALDO4 settles before release.
+    - priority: 850
+      then:
+        - lambda: |-
+            auto *p = id(pmu);
+            // A boost-to-VBUS handoff can otherwise latch the PMIC off at boot.
+            const auto *uvp = p->find_flag("dcdc_uvp_shutdown");
+            if (!uvp || !p->write_flag(*uvp, false))
+              ESP_LOGE("core2", "Cannot prepare VBUS handoff");
+            const auto *rst = p->find_rail("ALDO2");
+            if (!rst || !p->set_rail_enabled(rst, false))
+              ESP_LOGE("core2", "Cannot assert panel reset");
+    - priority: 700
+      then:
+        # The rail switches control enable bits only. TS has no thermistor.
+        - lambda: |-
+            auto *p = id(pmu);
+            for (const char *name : {"ALDO3", "BLDO2", "DLDO1"}) {
+              const auto *rail = p->find_rail(name);
+              if (!rail || !p->set_rail_voltage(rail, name[0] == 'D' ? 2000 : 3300))
+                ESP_LOGE("core2", "Cannot configure %s", name);
+            }
+            const auto *ts = p->find_flag("ts_external_input");
+            if (!ts || !p->write_flag(*ts, true))
+              ESP_LOGE("core2", "Cannot configure TS input");
+
+regulator:
+  - platform: axp2101
+    axp_id: pmu
+    always_on: true
+    rails:
+      # ALDO4 powers the panel, touch controller and TF socket.
+      - id: peripheral_supply
+        rail: ALDO4
+        voltage: 3300mV
+        startup_delay: 20ms
+      - id: panel_reset_release
+        rail: ALDO2
+        voltage: 3300mV
+        startup_delay: 120ms
+
+output:
+  - platform: axp2101
+    id: lcd_backlight_output
+    axp_id: pmu
+    rail: BLDO1
+    min_voltage: 2400
+    max_voltage: 3300
+
+switch:
+  - platform: axp2101
+    id: speaker_enable
+    name: "Speaker Enable"
+    rail: ALDO3
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: axp2101
+    id: vibration_motor
+    name: "Vibration Motor"
+    rail: DLDO1
+    restore_mode: ALWAYS_OFF
+  # M5Unified controls the blue LED through CHGLED register mode.
+  - platform: template
+    id: power_led
+    name: "Power LED"
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - lambda: |-
+          if (id(pmu).write_byte(0x69, 0x35)) id(power_led).publish_state(true);
+    turn_off_action:
+      - lambda: |-
+          if (id(pmu).write_byte(0x69, 0x05)) id(power_led).publish_state(false);
+  - platform: axp2101
+    charging:
+      name: "Charging"
+    gauge:
+      name: "Fuel Gauge"
+      restore_mode: ALWAYS_ON
+  # BLDO2 selects boost or VBUS passthrough. Off does not isolate USB power.
+  - platform: axp2101
+    id: boost
+    rail: BLDO2
+    internal: true
+    restore_mode: ALWAYS_OFF
+  - platform: template
+    id: bus_5v_output
+    name: "M-Bus 5V Output"
+    lambda: 'return id(boost).state;'
+    turn_on_action:
+      - if:
+          condition:
+            # Check both signed shunt readings now, not at the polling interval.
+            lambda: |-
+              uint16_t bat, usb;
+              if (!id(meter).read_byte_16(0x01, &bat) || !id(meter).read_byte_16(0x03, &usb))
+                return false;
+              if (((bat | usb) & 0x8000) == 0) return true;
+              uint8_t level;
+              return id(pmu).read_byte(0xA4, &level) && level > 8 && level <= 100;
+          then:
+            - switch.turn_on: boost
+          else:
+            - logger.log:
+                level: WARN
+                format: "Boost refused: low battery or unavailable power readings"
+    turn_off_action:
+      - if:
+          condition:
+            # M5Unified prevents a latched shutdown during the VBUS handoff.
+            lambda: |-
+              const auto *uvp = id(pmu).find_flag("dcdc_uvp_shutdown");
+              return uvp && id(pmu).write_flag(*uvp, false);
+          then:
+            - switch.turn_off: boost
+          else:
+            - logger.log:
+                level: WARN
+                format: "Cannot prepare VBUS handoff"
+
+select:
+  - platform: axp2101
+    charge_voltage:
+      name: "Charge Voltage"
+      initial_option: 4.2V
+    charge_current:
+      name: "Charge Current"
+      initial_option: 300mA
+    input_current_limit:
+      name: "Input Current Limit"
+    power_key_long_press:
+      name: "Power Key Long Press"
+
+binary_sensor:
+  - platform: axp2101
+    battery_charging:
+      name: "Battery Charging"
+    battery_discharging:
+      name: "Battery Discharging"
+    battery_present:
+      name: "Battery Present"
+    vbus_good:
+      name: "USB VBUS"
+
+sensor:
+  - platform: axp2101
+    battery_voltage:
+      id: battery_voltage
+      name: "Battery Voltage"
+    battery_level:
+      name: "Battery Level"
+    vbus_voltage:
+      name: "VBUS Voltage"
+    system_voltage:
+      name: "System Voltage"
+    die_temperature:
+      name: "AXP2101 Temperature"
+  # U16 measures BAT, VBUS and BUS across three 10 milliohm shunts.
+  - platform: ina3221
+    id: meter
+    i2c_id: bsp_bus
+    address: 0x40
+    update_interval: 5s
+    channel_1:
+      shunt_resistance: 0.01 ohm
+      current:
+        name: "Battery Current"
+      power:
+        name: "Battery Power"
+      bus_voltage:
+        name: "Battery Shunt Bus Voltage"
+    channel_2:
+      shunt_resistance: 0.01 ohm
+      current:
+        name: "VBUS Current"
+      power:
+        name: "VBUS Power"
+      bus_voltage:
+        name: "VBUS Shunt Bus Voltage"
+    channel_3:
+      shunt_resistance: 0.01 ohm
+      current:
+        name: "M-Bus Current"
+      power:
+        name: "M-Bus Power"
+      bus_voltage:
+        name: "M-Bus Voltage"
+
+event:
+  - platform: axp2101
+    name: "PMU Event"
+    events:
+      - power_key_short_press
+      - power_key_long_press
+      - vbus_insert
+      - vbus_remove
+      - battery_insert
+      - battery_remove
+      - charge_started
+      - charge_done
+
+button:
+  - platform: template
+    name: "Power Off"
+    on_press:
+      - axp2101.shutdown: pmu
+  - platform: template
+    name: "Restart SoC"
+    on_press:
+      - axp2101.restart: pmu
+  - platform: template
+    name: "Reset Fuel Gauge"
+    on_press:
+      - axp2101.reset_gauge: pmu

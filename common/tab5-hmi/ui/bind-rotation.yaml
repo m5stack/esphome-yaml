@@ -1,0 +1,226 @@
+# Screen-orientation and rotation bindings for Tab5 HMI.
+
+substitutions:
+  upright_quadrant: "90"
+
+  delta90_rotation: "90"
+  delta270_rotation: "270"
+
+globals:
+  - id: rot_upright_quadrant
+    type: int
+    restore_value: false
+    initial_value: ${upright_quadrant}
+
+  - id: ui_rotation_applied
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+  - id: rot_target
+    type: int
+    initial_value: "-1"
+
+  - id: rot_last_quadrant
+    type: int
+    initial_value: "-1"
+  - id: rot_stable_since
+    type: uint32_t
+    initial_value: "0"
+
+  - id: rot_manual
+    type: bool
+    initial_value: "false"
+
+script:
+  - id: apply_orientation
+    then:
+      - lvgl.display.set_rotation: !lambda |-
+          return id(ui_rotation_applied);
+      - if:
+          condition:
+            lambda: return id(ui_rotation_applied) == 90 || id(ui_rotation_applied) == 270;
+          then:
+            - lvgl.md3_scaffold.set_navigation_variant:
+                id: app
+                variant: rail
+          else:
+            - lvgl.md3_scaffold.set_navigation_variant:
+                id: app
+                variant: bar
+
+      - component.update: ui_rotation_state
+
+sensor:
+  - platform: motion
+    id: imu_orientation
+    name: "Panel orientation"
+    type: orientation
+    motion_id: imu
+
+    flat_threshold: 40
+    on_value:
+      - lambda: |-
+          if (isnan(x)) {
+
+            id(rot_last_quadrant) = -1;
+            return;
+          }
+
+          const int quadrant = static_cast<int>(x);
+          if (quadrant != id(rot_last_quadrant)) {
+            id(rot_last_quadrant) = quadrant;
+            id(rot_stable_since) = millis();
+            ESP_LOGD("rot", "quadrant %.0f, settling", x);
+            return;
+          }
+          if (millis() - id(rot_stable_since) < 1000)
+            return;
+
+          if (id(splash_active) || id(rot_manual)) {
+            ESP_LOGV("rot", "quadrant %.0f ignored, splash/manual", x);
+            return;
+          }
+
+          const int delta = ((quadrant - id(rot_upright_quadrant)) % 360 + 360) % 360;
+          int target;
+          switch (delta) {
+            case 0:
+              target = 0;
+              break;
+            case 90:
+              target = ${delta90_rotation};
+              break;
+            case 180:
+              target = 180;
+              break;
+            case 270:
+              target = ${delta270_rotation};
+              break;
+            default:
+              ESP_LOGW("rot", "unexpected delta %d", delta);
+              return;
+          }
+          if (target == id(ui_rotation_applied))
+            return;
+          ESP_LOGI("rot", "orientation %.0f (delta %d) -> rotation %d", x, delta, target);
+          id(rot_target) = target;
+      - if:
+          condition:
+            lambda: return id(rot_target) >= 0;
+          then:
+            - globals.set:
+                id: ui_rotation_applied
+                value: !lambda return id(rot_target);
+            - globals.set:
+                id: rot_target
+                value: "-1"
+            - script.execute: apply_orientation
+
+  - platform: template
+    id: ui_rotation_state
+    name: "Screen rotation"
+    unit_of_measurement: "°"
+    accuracy_decimals: 0
+    update_interval: never
+    lambda: return id(ui_rotation_applied);
+
+button:
+  - platform: template
+    id: btn_flip_screen
+    name: "Flip screen"
+    icon: "mdi:screen-rotation"
+    on_press:
+      - lambda: |-
+          id(rot_upright_quadrant) = (id(rot_upright_quadrant) + 180) % 360;
+          id(ui_rotation_applied) = (id(ui_rotation_applied) + 180) % 360;
+          ESP_LOGI("rot", "flip: anchor=%d rotation=%d (manual=%s)", id(rot_upright_quadrant),
+                   id(ui_rotation_applied), YESNO(id(rot_manual)));
+      - script.execute: apply_orientation
+
+select:
+  - platform: template
+    id: sel_screen_orientation
+    name: "Screen orientation"
+    icon: "mdi:screen-rotation"
+    optimistic: true
+    initial_option: "Auto"
+    options:
+      - "Auto"
+      - "Rotate 0°"
+      - "Rotate 90°"
+      - "Rotate 180°"
+      - "Rotate 270°"
+    on_value:
+      - lambda: |-
+          if (i == 0) {
+            id(rot_manual) = false;
+            ESP_LOGI("rot", "manual off, IMU takes over");
+            return;
+          }
+          id(rot_manual) = true;
+          id(ui_rotation_applied) = (i - 1) * 90;
+          ESP_LOGI("rot", "manual: %s -> rotation %d", x.c_str(), id(ui_rotation_applied));
+      - if:
+          condition:
+            lambda: return id(rot_manual);
+          then:
+            - script.execute: apply_orientation
+
+interval:
+  - interval: 250ms
+    then:
+      - if:
+          condition:
+            lambda: return id(rotation_index_request) >= 0;
+          then:
+            - lambda: |-
+                const int index = id(rotation_index_request);
+                id(rotation_index_request) = -1;
+                id(sel_screen_orientation)->make_call().set_index(index).perform();
+
+      - lambda: |-
+
+          static int applied = -1;
+          int index = 0;
+
+          const std::string current = id(sel_screen_orientation).current_option().str();
+          if (auto found = id(sel_screen_orientation).index_of(current); found.has_value())
+            index = static_cast<int>(*found);
+          if (index == applied)
+            return;
+          applied = index;
+          id(rotation_index_request) = -1;
+          lv_dropdown_set_selected(id(select_rotation)->obj, index);
+          id(rotation_index_request) = -1;
+
+esphome:
+  on_boot:
+    - priority: 800
+      then:
+        - lambda: |-
+            static const char *const sendspin_tags[] = {
+              "sendspin.artwork",       "sendspin.source_task", "sendspin.protocol",
+              "sendspin.inbound",       "sendspin.outbound",    "sendspin.source",
+              "sendspin.client_connection", "sendspin.ws_server", "sendspin.server_connection",
+              "sendspin.server_conn",   "sendspin.network_info", "sendspin.record_store",
+              "sendspin.client",        "sendspin.player",      "sendspin.noise_handshake",
+              "sendspin.source_encoder", "sendspin.noise_session", "sendspin.conn_mgr",
+              "sendspin.noise_transport", "sendspin.time_burst", "sendspin.metadata",
+              "sendspin.decoder",       "sendspin.visualizer",  "sendspin.controller",
+              "sendspin.connection",    "sendspin.color",       "sendspin.sync_task",
+            };
+            for (const char *tag : sendspin_tags)
+              esp_log_level_set(tag, ESP_LOG_ERROR);
+
+    - priority: -100
+      then:
+        - delay: 1200ms
+        - logger.log:
+            level: INFO
+            tag: rot
+            format: "boot: orientation=%.0f anchor=%d rotation=%d"
+            args:
+              - id(imu_orientation).state
+              - id(rot_upright_quadrant)
+              - id(ui_rotation_applied)

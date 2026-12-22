@@ -1,0 +1,12 @@
+substitutions:
+  device_name: stamp-addon-cam0308
+  friendly_name: M5Stack Stamp-AddOn Cam0308
+  camera_name: GC0308 Camera
+  cam_pixel_format: RGB565
+  cam_jpeg_quality: "12"
+  cam_vertical_flip: "true"
+  cam_horizontal_mirror: "false"
+
+packages:
+  stamp-addon-cam: !include stamp-addon-cam-base.yaml
+  gc0308-controls: !include cameras/gc0308-controls.yaml

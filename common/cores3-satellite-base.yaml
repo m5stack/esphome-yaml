@@ -57,7 +57,7 @@ substitutions:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
-  min_version: 2026.1.0
+  min_version: 2026.11.0
   name_add_mac_suffix: true
   on_boot:
     - priority: 600
@@ -108,6 +108,7 @@ psram:
 
 # Enable Home Assistant API
 api:
+  encryption:
   on_client_connected:
     - script.execute: draw_display
   on_client_disconnected:
@@ -827,42 +828,50 @@ script:
       - script.execute: stop_wake_word
 
 image:
-  - file: ${error_illustration_file}
+  - platform: file
+    file: ${error_illustration_file}
     id: casita_error
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${idle_illustration_file}
+  - platform: file
+    file: ${idle_illustration_file}
     id: casita_idle
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${listening_illustration_file}
+  - platform: file
+    file: ${listening_illustration_file}
     id: casita_listening
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${thinking_illustration_file}
+  - platform: file
+    file: ${thinking_illustration_file}
     id: casita_thinking
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${replying_illustration_file}
+  - platform: file
+    file: ${replying_illustration_file}
     id: casita_replying
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${loading_illustration_file}
+  - platform: file
+    file: ${loading_illustration_file}
     id: casita_initializing
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${error_no_wifi_illustration_file}
+  - platform: file
+    file: ${error_no_wifi_illustration_file}
     id: error_no_wifi
     resize: 320x240
     type: RGB
     transparency: alpha_channel
-  - file: ${error_no_ha_illustration_file}
+  - platform: file
+    file: ${error_no_ha_illustration_file}
     id: error_no_ha
     resize: 320x240
     type: RGB

@@ -1,0 +1,143 @@
+# Voice-session bindings for the Tab5 HMI assistant sheet.
+
+esphome:
+  includes:
+    - ui_helpers.h
+
+substitutions:
+  mic_glyph: ${mdi_microphone}
+  stop_glyph: ${mdi_stop}
+
+  voice_idle_timeout_ms: "15000"
+
+globals:
+  - id: voice_idle_since
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+
+interval:
+  - interval: 100ms
+    then:
+      - if:
+          condition:
+            lambda: return id(voice_request) != 0;
+          then:
+            - globals.set:
+                id: voice_request
+                value: "0"
+            - globals.set:
+                id: voice_idle_since
+                value: "0"
+            - if:
+                condition:
+                  voice_assistant.is_running:
+                then:
+                  - voice_assistant.stop:
+                else:
+                  - lvgl.obj.update: {id: voice_overlay, hidden: false}
+                  - voice_assistant.start:
+      - lambda: |-
+          static int last_phase = -1;
+          static bool last_busy = false;
+
+          const int phase = id(voice_phase);
+          const bool busy = phase >= 1 && phase <= 3;
+
+          if (phase != last_phase || busy != last_busy) {
+            last_phase = phase;
+            last_busy = busy;
+
+            const char *state_text;
+            switch (phase) {
+              case 1: state_text = "Listening…"; break;
+              case 2: state_text = "Thinking…"; break;
+              case 3: state_text = "Speaking…"; break;
+              case 4:
+                state_text = id(va_error).empty() ? "Something went wrong" : id(va_error).c_str();
+                break;
+              default: state_text = "Ready"; break;
+            }
+            lv_label_set_text(id(voice_state), state_text);
+
+            static lv_obj_t *btn_icon = nullptr;
+            static lv_obj_t *btn_text = nullptr;
+            if (btn_text == nullptr) {
+              btn_icon = tab5_ui::first_label(id(btn_voice_mic));
+              btn_text = tab5_ui::last_label(id(btn_voice_mic));
+            }
+            if (btn_text != nullptr)
+              lv_label_set_text(btn_text, busy ? "Stop" : "Start listening");
+            if (btn_icon != nullptr)
+              lv_label_set_text(btn_icon, busy ? "${stop_glyph}" : "${mic_glyph}");
+
+            if (phase != 0)
+              lv_obj_clear_flag(id(voice_overlay), LV_OBJ_FLAG_HIDDEN);
+          }
+
+      - lambda: |-
+          static std::string last_request, last_response;
+          const std::string &request = id(text_request).state;
+          const std::string &response = id(text_response).state;
+          const bool request_changed = request != last_request;
+          const bool response_changed = response != last_response;
+
+          if (request_changed) {
+            last_request = request;
+            if (request.empty()) {
+              lv_obj_add_flag(id(voice_turn_1), LV_OBJ_FLAG_HIDDEN);
+            } else {
+              lv_label_set_text(id(voice_bubble_1), request.c_str());
+              lv_obj_clear_flag(id(voice_turn_1), LV_OBJ_FLAG_HIDDEN);
+            }
+          }
+          if (response_changed) {
+            last_response = response;
+            if (response.empty()) {
+              lv_obj_add_flag(id(voice_turn_2), LV_OBJ_FLAG_HIDDEN);
+            } else {
+              lv_label_set_text(id(voice_bubble_2), response.c_str());
+              lv_obj_clear_flag(id(voice_turn_2), LV_OBJ_FLAG_HIDDEN);
+            }
+          }
+
+          static bool demo_hidden = false;
+          if (!demo_hidden && (!request.empty() || !response.empty())) {
+            demo_hidden = true;
+            lv_obj_add_flag(id(voice_turn_3), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(id(voice_turn_4), LV_OBJ_FLAG_HIDDEN);
+          }
+
+          if ((request_changed && !request.empty()) ||
+              (response_changed && !response.empty()))
+            lv_obj_scroll_to_y(id(voice_thread), LV_COORD_MAX, LV_ANIM_OFF);
+
+          const bool show_hint = request.empty() && response.empty() && id(voice_phase) == 0;
+          static bool hint_shown = false;
+          if (show_hint != hint_shown) {
+            hint_shown = show_hint;
+            if (show_hint)
+              lv_obj_clear_flag(id(voice_hint), LV_OBJ_FLAG_HIDDEN);
+            else
+              lv_obj_add_flag(id(voice_hint), LV_OBJ_FLAG_HIDDEN);
+          }
+
+      - lambda: |-
+          const bool visible = !lv_obj_has_flag(id(voice_overlay), LV_OBJ_FLAG_HIDDEN);
+          if (!visible) {
+            id(voice_idle_since) = 0;
+            return;
+          }
+          if (id(voice_phase) != 0) {
+            id(voice_idle_since) = 0;
+            return;
+          }
+          const uint32_t now = millis();
+          if (id(voice_idle_since) == 0) {
+            id(voice_idle_since) = now;
+            return;
+          }
+          if (now - id(voice_idle_since) > ${voice_idle_timeout_ms}) {
+            id(voice_idle_since) = 0;
+            lv_obj_add_flag(id(voice_overlay), LV_OBJ_FLAG_HIDDEN);
+          }

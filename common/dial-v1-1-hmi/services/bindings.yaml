@@ -1,0 +1,110 @@
+# M5Dial configuration: services/bindings.yaml
+
+text:
+  - platform: template
+    name: "Camera HA URL"
+    initial_value: ""
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    max_length: 120
+    on_value:
+      - lambda: dial.camera_origin = x;
+  - platform: template
+    id: binding_light
+    initial_value: ""
+    on_value:
+      - lambda: if (dial.started()) id(apply_bindings).execute();
+    name: "Light entity ID"
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 96
+  - platform: template
+    id: binding_fan
+    initial_value: ""
+    on_value:
+      - lambda: if (dial.started()) id(apply_bindings).execute();
+    name: "Fan entity ID"
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 96
+  - platform: template
+    id: binding_ac
+    initial_value: ""
+    on_value:
+      - lambda: if (dial.started()) id(apply_bindings).execute();
+    name: "Ac entity ID"
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 96
+  - platform: template
+    id: binding_music
+    initial_value: ""
+    on_value:
+      - lambda: if (dial.started()) id(apply_bindings).execute();
+    name: "Music entity ID"
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 255
+  - platform: template
+    id: music_player_saved
+    name: Music player saved binding
+    internal: true
+    initial_value: ""
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 255
+  - platform: template
+    id: binding_camera
+    initial_value: ""
+    on_value:
+      - lambda: if (dial.started()) id(apply_bindings).execute();
+    name: "Camera entity ID"
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    min_length: 0
+    max_length: 96
+  - platform: template
+    id: music_binding
+    name: Music source helper
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    max_length: 96
+    on_value:
+      - lambda: if (dial.started()) id(apply_bindings).execute();
+
+script:
+  - id: apply_bindings
+    mode: restart
+    then:
+      - lambda: dial.notice("Binding updated");
+      - delay: 1300ms
+      - lambda: |
+          esphome::global_preferences->sync();
+          App.safe_reboot();
+
+globals:
+  - id: music_manual_migrated
+    type: bool
+    restore_value: true
+    initial_value: 'false'

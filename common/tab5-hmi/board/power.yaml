@@ -1,0 +1,88 @@
+# Tab5 power path and inputs: INA226 at 0x41, IP2326 charger, headphones, and power button.
+# 0x41 leaves 0x40 available for the ES7210 microphone ADC.
+
+sensor:
+  - platform: ina226
+    id: battery_monitor
+    i2c_id: bsp_bus
+    address: ${ina226_address}
+    shunt_resistance: 0.005 ohm
+    max_current: 8.192 A
+    adc_averaging: 16
+    bus_voltage:
+      id: battery_voltage
+      name: "Battery voltage"
+    current:
+      id: battery_current
+      name: "Battery current"
+    power:
+      id: battery_power
+      name: "Battery power"
+  - platform: template
+    id: battery_level
+    name: "Battery level"
+    unit_of_measurement: "%"
+    device_class: battery
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: |-
+      const float voltage = id(battery_voltage).state;
+      if (isnan(voltage) || voltage < 5.0f)
+        return NAN;
+      const float cell_mv = voltage * 500.0f;
+      float level = (cell_mv - 3300.0f) * 100.0f / 850.0f;
+      if (level < 0.0f)
+        return 0.0f;
+      if (level > 100.0f)
+        return 100.0f;
+      return level;
+
+binary_sensor:
+  - platform: gpio
+    id: headphones
+    name: "Headphones"
+    pin:
+      pi4ioe5v6408: pi4ioe1
+      number: 7
+      mode:
+        input: true
+
+        pullup: true
+    filters:
+      - delayed_on: 50ms
+      - delayed_off: 200ms
+
+    on_press:
+      - script.execute: update_amp
+    on_release:
+      - script.execute: update_amp
+
+  - platform: gpio
+    id: charging
+    name: "Battery charging"
+    pin:
+      pi4ioe5v6408: pi4ioe2
+      number: 6
+      mode:
+        input: true
+
+        pullup: true
+      inverted: true
+    filters:
+      - delayed_on: 100ms
+      - delayed_off: 300ms
+
+button:
+  - platform: template
+    id: power_off
+    name: "Power off"
+    icon: "mdi:power"
+    on_press:
+      - switch.turn_on: power_off_pulse
+      - delay: 800ms
+      - switch.turn_off: power_off_pulse
+
+  - platform: restart
+    id: restart_device
+    name: "Restart"

@@ -85,10 +85,14 @@ psram:
   speed: 80MHz
 
 api:
+  encryption:
 
 ota:
   - platform: esphome
     id: ota_esphome
+
+provisioning:
+  timeout: 15min
 
 wifi:
   # Enable fallback hotspot (captive portal) in case wifi connection fails

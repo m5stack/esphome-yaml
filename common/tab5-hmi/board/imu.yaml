@@ -1,0 +1,58 @@
+# Tab5 BMI270 motion hub and its public sensor entities.
+
+sensor:
+  - platform: bmi270
+    id: imu_temperature
+    name: "IMU temperature"
+    type: temperature
+    bmi270_id: imu
+
+    filters:
+      - throttle: 60s
+
+  - platform: motion
+    id: imu_accel_x
+    name: "IMU acceleration X"
+    type: acceleration_x
+    motion_id: imu
+    filters:
+      - throttle: 30s
+
+  - platform: motion
+    id: imu_accel_y
+    name: "IMU acceleration Y"
+    type: acceleration_y
+    motion_id: imu
+    filters:
+      - throttle: 30s
+
+  - platform: motion
+    id: imu_accel_z
+    name: "IMU acceleration Z"
+    type: acceleration_z
+    motion_id: imu
+    filters:
+      - throttle: 30s
+
+  - platform: motion
+    id: imu_roll
+    name: "Panel roll"
+    type: roll
+    motion_id: imu
+    filters:
+      - throttle: 30s
+
+  - platform: motion
+    id: imu_pitch
+    name: "Panel pitch"
+    type: pitch
+    motion_id: imu
+    filters:
+      - throttle: 30s
+
+motion:
+  - platform: bmi270
+    id: imu
+    i2c_id: bsp_bus
+    address: 0x68
+    update_interval: 500ms

@@ -1,0 +1,29 @@
+# M5Stack Unit Fader: https://docs.m5stack.com/en/unit/Fader
+# Compile test on a dummy host; this is not flashable firmware.
+
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-fader
+      friendly_name: Unit Fader
+
+sensor:
+  - platform: adc
+    pin: GPIO1
+    name: Fader ADC
+    id: fader_adc
+    update_interval: 100ms
+    attenuation: 12db
+    filters:
+      - exponential_moving_average:
+          alpha: 0.2
+
+light:
+  - platform: esp32_rmt_led_strip
+    channel_colors: GRB
+    pin: GPIO2
+    num_leds: 14
+    name: Fader LED Strip
+    id: led_strip
+    chipset: ws2812

@@ -1,0 +1,31 @@
+---
+version: 2
+updates:
+  # Bumps the pinned ESPHome image (tag and digest) that CI builds with.
+  - package-ecosystem: docker
+    directory: "/.ci/docker"
+    schedule:
+      interval: daily
+      time: "03:17"
+      timezone: "Asia/Hong_Kong"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:17"
+      timezone: "Asia/Hong_Kong"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci
+      include: scope

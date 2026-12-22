@@ -1,0 +1,68 @@
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.12.0
+  name_add_mac_suffix: true
+
+esp32:
+  variant: esp32
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  flash_mode: qio
+  # ESP32 needs an 80 MHz flash clock for 80 MHz PSRAM.
+  flash_frequency: 80MHz
+  framework:
+    type: esp-idf
+
+psram:
+  mode: quad
+  speed: 80MHz
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+    id: ota_esphome
+
+wifi:
+  ap:
+
+captive_portal:
+
+# Enable logging
+logger:
+  level: DEBUG
+
+# services/sensors.yaml publishes these diagnostics.
+debug:
+  update_interval: 60s
+
+# --- Buses ------------------------------------------------------------------
+i2c:
+  - id: bsp_bus
+    sda: GPIO21
+    scl: GPIO22
+    frequency: 400kHz
+  # PORT A (Grove) on the left edge: G32 = SDA, G33 = SCL. Nothing is attached by
+  # default; the bus is declared so an external device only needs its own
+  # component block.
+  - id: porta_bus
+    sda: GPIO32
+    scl: GPIO33
+    frequency: 100kHz
+
+spi:
+  - id: spi_bus
+    interface: hardware
+    clk_pin: GPIO18
+    mosi_pin: GPIO23
+
+# The LCD is write-only. GPIO38 remains available for TF MISO.
+# Hold the TF socket deselected while the LCD uses the shared clock and MOSI.
+switch:
+  - platform: gpio
+    id: tf_cs_idle
+    internal: true
+    pin: GPIO4
+    restore_mode: ALWAYS_ON

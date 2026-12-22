@@ -1,0 +1,156 @@
+# Material Design Icons font subsets for Tab5 HMI.
+
+substitutions:
+  mdi_font_url: "https://github.com/Templarian/MaterialDesign-Webfont/raw/master/fonts/materialdesignicons-webfont.ttf"
+
+font:
+  - file:
+      type: web
+      url: ${mdi_font_url}
+    id: mdi_18
+    size: 18
+    bpp: 4
+    glyphs: &mdi_glyphs
+      - ${mdi_home}
+      - ${mdi_home_outline}
+      - ${mdi_view_dashboard}
+      - ${mdi_view_dashboard_outline}
+      - ${mdi_tune}
+      - ${mdi_cog}
+      - ${mdi_cog_outline}
+      - ${mdi_lightbulb}
+      - ${mdi_lightbulb_outline}
+      - ${mdi_floor_lamp}
+      - ${mdi_ceiling_light}
+      - ${mdi_track_light}
+      - ${mdi_sofa}
+      - ${mdi_water_percent}
+      - ${mdi_lamp}
+      - ${mdi_thermostat}
+      - ${mdi_monitor}
+      - ${mdi_gesture_tap}
+      - ${mdi_battery_charging}
+      - ${mdi_chip}
+      - ${mdi_battery_80}
+
+      - ${mdi_battery}
+      - ${mdi_battery_20}
+      - ${mdi_battery_40}
+      - ${mdi_battery_60}
+      - ${mdi_battery_charging_100}
+      - ${mdi_battery_charging_20}
+      - ${mdi_battery_charging_40}
+      - ${mdi_battery_charging_60}
+      - ${mdi_battery_charging_80}
+      - ${mdi_power_plug}
+      - ${mdi_wifi_off}
+      - ${mdi_wifi_strength_1}
+      - ${mdi_wifi_strength_2}
+      - ${mdi_wifi_strength_3}
+      - ${mdi_wifi_strength_4}
+      - ${mdi_bell_off_outline}
+      - ${mdi_timer_outline}
+      - ${mdi_weather_partly_cloudy}
+      - ${mdi_home_export_outline}
+      - ${mdi_thermometer}
+      - ${mdi_play}
+      - ${mdi_pause}
+      - ${mdi_stop}
+      - ${mdi_volume_high}
+      - ${mdi_menu}
+      - ${mdi_magnify}
+      - ${mdi_dots_vertical}
+      - ${mdi_dots_horizontal}
+      - ${mdi_close}
+      - ${mdi_plus}
+      - ${mdi_minus}
+      - ${mdi_check}
+      - ${mdi_chevron_down}
+      - ${mdi_chevron_left}
+      - ${mdi_chevron_right}
+      - ${mdi_backspace_outline}
+      - ${mdi_arrow_left}
+      - ${mdi_arrow_right}
+      - ${mdi_palette}
+      - ${mdi_star}
+      - ${mdi_heart}
+      - ${mdi_information_outline}
+      - ${mdi_help_circle_outline}
+      - ${mdi_refresh}
+      - ${mdi_folder}
+      - ${mdi_image}
+      - ${mdi_wifi}
+      - ${mdi_bluetooth}
+      - ${mdi_power}
+      - ${mdi_account}
+      - ${mdi_account_circle}
+      - ${mdi_music}
+      - ${mdi_calendar}
+      - ${mdi_clock_outline}
+      - ${mdi_map_marker}
+      - ${mdi_email}
+      - ${mdi_bell}
+      - ${mdi_home_assistant}
+      - ${mdi_television}
+      - ${mdi_speaker}
+      - ${mdi_air_conditioner}
+      - ${mdi_fan}
+      - ${mdi_brightness_6}
+      - ${mdi_weather_night}
+      - ${mdi_white_balance_sunny}
+      - ${mdi_theme_light_dark}
+      - ${mdi_screen_rotation}
+      - ${mdi_brightness_4}
+
+      - ${mdi_music_note}
+      - ${mdi_skip_next}
+      - ${mdi_skip_previous}
+      - ${mdi_shuffle}
+      - ${mdi_repeat}
+      - ${mdi_microphone}
+      - ${mdi_waveform}
+      - ${mdi_playlist_music}
+      - ${mdi_cast}
+      - ${mdi_format_quote_close}
+      - ${mdi_volume_low}
+
+      - ${mdi_volume_off}
+      - ${mdi_shuffle_disabled}
+      - ${mdi_repeat_off}
+      - ${mdi_repeat_once}
+
+  - file:
+      type: web
+      url: ${mdi_font_url}
+    id: mdi_24
+    size: 24
+    bpp: 4
+    glyphs: *mdi_glyphs
+
+  - file:
+      type: web
+      url: ${mdi_font_url}
+    id: mdi_32
+    size: 32
+    bpp: 4
+    glyphs: *mdi_glyphs
+
+  - file:
+      type: web
+      url: ${mdi_font_url}
+    id: mdi_48
+    size: 48
+    bpp: 4
+    glyphs:
+      - ${mdi_music_note}
+
+lvgl:
+  style_definitions:
+    - id: md_icon_18
+      text_font: mdi_18
+    - id: md_icon_24
+      text_font: mdi_24
+    - id: md_icon_32
+      text_font: mdi_32
+    - id: md_icon_48
+      text_font: mdi_48

@@ -62,7 +62,7 @@ substitutions:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
-  min_version: 2026.11.0
+  min_version: 2026.12.0
   name_add_mac_suffix: true
   on_boot:
     # The AFE feed task runs one priority step above loopTask (6 vs 5) so a
@@ -172,6 +172,7 @@ psram:
 
 # Enable Home Assistant API
 api:
+  encryption:
   on_client_connected:
     - script.execute: draw_display
   on_client_disconnected:
@@ -312,7 +313,7 @@ external_components:
     components: [ftservo, scs9009, stackchan_motion]
     refresh: 0s
   # audio component
-  - source: github://n-IA-hane/esphome-audio-stack@v2026.11.1-dev
+  - source: github://n-IA-hane/esphome-audio-stack@v2026.12.1
     components: [esp_audio_stack, esp_afe]
     refresh: 1h
   # Touch support

@@ -1,0 +1,29 @@
+# M5Stack Unit TMOS: https://docs.m5stack.com/en/unit/TMOS
+# Compile test on a dummy host; this is not flashable firmware.
+
+packages:
+  host: !include
+    file: ../../common/hosts/esp32-s3-idf.yaml
+    vars:
+      name: unit-tmos
+      friendly_name: Unit TMOS
+  i2c: !include ../../common/hosts/i2c/esp32-s3-idf.yaml
+
+external_components:
+  # Not upstream yet; feat-m5stack-unit-tmos carries only this component, on the
+  # ESPHome release CI pins.
+  - source: github://m5stack/esphome@feat-m5stack-unit-tmos
+    components: [sths34pf80]
+
+sths34pf80:
+  i2c_id: i2c_bus
+  pres_flag:
+    name: TMOS Presence Detected
+  mot_flag:
+    name: TMOS Motion Detected
+  presence_threshold: 200
+  motion_threshold: 200
+  presence_hysteresis: 50
+  motion_hysteresis: 50
+  odr: 8
+  update_interval: 1s

@@ -1,0 +1,401 @@
+# Media-player and Sendspin bindings for Tab5 HMI.
+
+esphome:
+  includes:
+    - ui_helpers.h
+
+substitutions:
+  play_glyph: ${mdi_play}
+  pause_glyph: ${mdi_pause}
+  mute_glyph: ${mdi_volume_off}
+  shuffle_on_glyph: ${mdi_shuffle}
+  shuffle_off_glyph: ${mdi_shuffle_disabled}
+  repeat_off_glyph: ${mdi_repeat_off}
+  repeat_all_glyph: ${mdi_repeat}
+  repeat_one_glyph: ${mdi_repeat_once}
+  volume_low_glyph: ${mdi_volume_low}
+
+  idle_title: "Nothing playing"
+
+text_sensor:
+  - platform: sendspin
+    id: media_title
+    type: title
+    internal: true
+  - platform: sendspin
+    id: media_artist
+    type: artist
+    internal: true
+  - platform: sendspin
+    id: media_album
+    type: album
+    internal: true
+
+sensor:
+  - platform: sendspin
+    id: media_progress_ms
+    type: track_progress
+    internal: true
+    update_interval: 250ms
+  - platform: sendspin
+    id: media_duration_ms
+    type: track_duration
+    internal: true
+
+  - platform: sendspin
+    id: media_track_number
+    type: track
+    internal: true
+  - platform: sendspin
+    id: media_year
+    type: year
+    internal: true
+
+switch:
+  - platform: template
+    id: shuffle_state
+    internal: true
+    optimistic: true
+    restore_mode: DISABLED
+    turn_on_action:
+      - media_player.shuffle: sendspin_group_media_player
+    turn_off_action:
+      - media_player.unshuffle: sendspin_group_media_player
+
+select:
+  - platform: template
+    id: repeat_state
+    internal: true
+    optimistic: true
+    options: ["off", "all", "one"]
+    set_action:
+      - if:
+          condition:
+            lambda: return x == "all";
+          then:
+            - media_player.repeat_all: sendspin_group_media_player
+      - if:
+          condition:
+            lambda: return x == "one";
+          then:
+            - media_player.repeat_one: sendspin_group_media_player
+      - if:
+          condition:
+            lambda: return x == "off";
+          then:
+            - media_player.repeat_off: sendspin_group_media_player
+
+script:
+  - id: art_cross_fade
+    then:
+      - lambda: |-
+          lv_anim_delete(id(player_art_fade), nullptr);
+          lv_obj_set_hidden(id(player_art_fade), false);
+          lv_obj_set_style_opa(id(player_art_fade), LV_OPA_COVER, LV_PART_MAIN);
+
+          lv_anim_t anim;
+          lv_anim_init(&anim);
+          lv_anim_set_var(&anim, id(player_art_fade));
+          lv_anim_set_exec_cb(&anim, [](void *var, int32_t value) {
+            lv_obj_set_style_opa(static_cast<lv_obj_t *>(var),
+                                 static_cast<lv_opa_t>(value), LV_PART_MAIN);
+          });
+          lv_anim_set_values(&anim, LV_OPA_COVER, LV_OPA_TRANSP);
+          lv_anim_set_duration(&anim, 420);
+          lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
+          lv_anim_set_completed_cb(&anim, [](lv_anim_t *) {
+            lv_obj_set_hidden(id(player_art_fade), true);
+            id(album_art).transition_finished();
+          });
+          lv_anim_start(&anim);
+
+image:
+  - platform: sendspin
+    id: album_art
+    source: ALBUM
+    format: JPEG
+    type: RGB565
+    resize: 433x433
+
+    display_offset: 120ms
+    current_image:
+      id: album_art_view
+    transition_image:
+      id: album_art_transition
+    on_image_display:
+      - lvgl.label.update:
+          id: player_art_placeholder
+          hidden: true
+      - lvgl.image.update:
+          id: player_art_fade
+          src: album_art_transition
+      - lvgl.image.update:
+          id: player_art_image
+          src: album_art_view
+      - lvgl.image.update:
+          id: player_art_image
+          hidden: false
+
+      - lvgl.label.update:
+          id: now_playing_placeholder
+          hidden: true
+      - lvgl.image.update:
+          id: now_playing_art
+          src: album_art_view
+      - lvgl.image.update:
+          id: now_playing_art
+          hidden: false
+      - script.execute: art_cross_fade
+    on_image_clear:
+      - lvgl.label.update:
+          id: player_art_placeholder
+          hidden: false
+      - lvgl.image.update:
+          id: player_art_fade
+          src: album_art_view
+      - lvgl.image.update:
+          id: player_art_image
+          hidden: true
+      - lvgl.label.update:
+          id: now_playing_placeholder
+          hidden: false
+      - lvgl.image.update:
+          id: now_playing_art
+          hidden: true
+      - script.execute: art_cross_fade
+
+interval:
+  - interval: 250ms
+    then:
+      - if:
+          condition:
+            lambda: return id(music_command) == 1;
+          then:
+            - globals.set:
+                id: music_command
+                value: "0"
+
+            - media_player.toggle: sendspin_group_media_player
+      - if:
+          condition:
+            lambda: return id(music_command) == 2;
+          then:
+            - globals.set:
+                id: music_command
+                value: "0"
+            - media_player.next: sendspin_group_media_player
+      - if:
+          condition:
+            lambda: return id(music_command) == 3;
+          then:
+            - globals.set:
+                id: music_command
+                value: "0"
+            - media_player.previous: sendspin_group_media_player
+
+      - if:
+          condition:
+            lambda: |-
+              return id(music_volume_request) >= 0.0f &&
+                     fabsf(id(music_volume_request) -
+                           id(sendspin_group_media_player).volume * 100.0f) >= 1.0f;
+          then:
+            - media_player.volume_set:
+                id: sendspin_group_media_player
+                volume: !lambda "return id(music_volume_request) / 100.0f;"
+            - lambda: id(music_volume_request) = -1.0f;
+      - if:
+          condition:
+            lambda: return id(music_volume_request) >= 0.0f;
+          then:
+            - globals.set:
+                id: music_volume_request
+                value: "-1.0"
+
+      - if:
+          condition:
+            lambda: return id(music_mute_request) != 0;
+          then:
+            - globals.set:
+                id: music_mute_request
+                value: "0"
+            - if:
+                condition:
+                  lambda: return id(sendspin_group_media_player).is_muted();
+                then:
+                  - media_player.unmute: sendspin_group_media_player
+                else:
+                  - media_player.mute: sendspin_group_media_player
+
+      - if:
+          condition:
+            lambda: return id(music_shuffle_request) != 0;
+          then:
+            - globals.set:
+                id: music_shuffle_request
+                value: "0"
+            - switch.toggle: shuffle_state
+      - if:
+          condition:
+            lambda: return id(music_repeat_request) != 0;
+          then:
+            - globals.set:
+                id: music_repeat_request
+                value: "0"
+            - select.next: repeat_state
+
+      - lambda: |-
+          const auto state = id(sendspin_group_media_player).state;
+          const char *glyph = state == media_player::MEDIA_PLAYER_STATE_PLAYING
+                                  ? "${pause_glyph}"
+                                  : "${play_glyph}";
+
+          lv_obj_t *icon = tab5_ui::first_label(id(btn_play));
+          if (icon != nullptr && strcmp(lv_label_get_text(icon), glyph) != 0)
+            lv_label_set_text(icon, glyph);
+          if (strcmp(lv_label_get_text(id(mini_state_icon)), glyph) != 0)
+            lv_label_set_text(id(mini_state_icon), glyph);
+
+          const char *volume_glyph =
+              id(sendspin_group_media_player).is_muted() ? "${mute_glyph}" : "${volume_low_glyph}";
+          lv_obj_t *volume_icon = tab5_ui::first_label(id(btn_mute));
+          if (volume_icon != nullptr && strcmp(lv_label_get_text(volume_icon), volume_glyph) != 0)
+            lv_label_set_text(volume_icon, volume_glyph);
+
+          const char *shuffle_glyph =
+              id(shuffle_state).state ? "${shuffle_on_glyph}" : "${shuffle_off_glyph}";
+          lv_obj_t *shuffle_icon = tab5_ui::first_label(id(btn_shuffle));
+          if (shuffle_icon != nullptr && strcmp(lv_label_get_text(shuffle_icon), shuffle_glyph) != 0)
+            lv_label_set_text(shuffle_icon, shuffle_glyph);
+
+          const StringRef repeat = id(repeat_state).current_option();
+          const char *repeat_glyph = repeat == "one"   ? "${repeat_one_glyph}"
+                                     : repeat == "all" ? "${repeat_all_glyph}"
+                                                       : "${repeat_off_glyph}";
+          lv_obj_t *repeat_icon = tab5_ui::first_label(id(btn_repeat));
+          if (repeat_icon != nullptr && strcmp(lv_label_get_text(repeat_icon), repeat_glyph) != 0)
+            lv_label_set_text(repeat_icon, repeat_glyph);
+
+      - lambda: |-
+          const std::string &title = id(media_title).state;
+          const std::string &artist = id(media_artist).state;
+          const std::string &album = id(media_album).state;
+
+          std::string meta = artist;
+          if (!album.empty()) {
+            if (!meta.empty())
+              meta += " · ";
+            meta += album;
+          }
+
+          const bool idle = title.empty();
+
+          if (lv_obj_has_flag(id(player_track_artist), LV_OBJ_FLAG_HIDDEN) != meta.empty())
+            lv_obj_set_hidden(id(player_track_artist), meta.empty());
+          if (lv_obj_has_flag(id(progress_block), LV_OBJ_FLAG_HIDDEN) != idle)
+            lv_obj_set_hidden(id(progress_block), idle);
+
+          const char *shown = idle ? "${idle_title}" : title.c_str();
+          if (strcmp(lv_label_get_text(id(player_track_title)), shown) != 0) {
+            lv_label_set_text(id(player_track_title), shown);
+            lv_label_set_text(id(mini_track_title), shown);
+          }
+          const char *line = meta.empty() ? "Tap to open" : meta.c_str();
+          if (strcmp(lv_label_get_text(id(player_track_artist)), meta.c_str()) != 0)
+            lv_label_set_text(id(player_track_artist), meta.c_str());
+          if (strcmp(lv_label_get_text(id(mini_track_meta)), line) != 0)
+            lv_label_set_text(id(mini_track_meta), line);
+
+      - lambda: |-
+          const std::string &title = id(media_title).state;
+          const std::string &artist = id(media_artist).state;
+          const std::string &album = id(media_album).state;
+          const float track_number = id(media_track_number).state;
+          const float year = id(media_year).state;
+
+          std::string meta;
+          if (!isnan(track_number)) {
+            char buf[16];
+            snprintf(buf, sizeof(buf), "Track %d", static_cast<int>(track_number));
+            meta = buf;
+          }
+          if (!isnan(year)) {
+            char buf[12];
+            snprintf(buf, sizeof(buf), "%d", static_cast<int>(year));
+            if (!meta.empty())
+              meta += " · ";
+            meta += buf;
+          }
+
+          const char *sheet_title = title.empty() ? "${idle_title}" : title.c_str();
+          const char *sheet_artist = artist.empty() ? "—" : artist.c_str();
+          const char *sheet_album = album.empty() ? "—" : album.c_str();
+          const char *sheet_meta = meta.empty() ? "—" : meta.c_str();
+
+          if (strcmp(lv_label_get_text(id(track_sheet_title)), sheet_title) != 0)
+            lv_label_set_text(id(track_sheet_title), sheet_title);
+          if (strcmp(lv_label_get_text(id(track_sheet_artist)), sheet_artist) != 0)
+            lv_label_set_text(id(track_sheet_artist), sheet_artist);
+          if (strcmp(lv_label_get_text(id(track_sheet_album)), sheet_album) != 0)
+            lv_label_set_text(id(track_sheet_album), sheet_album);
+          if (strcmp(lv_label_get_text(id(track_sheet_meta)), sheet_meta) != 0)
+            lv_label_set_text(id(track_sheet_meta), sheet_meta);
+
+      - lambda: |-
+
+          const float duration = id(media_duration_ms).state;
+          const float elapsed = id(media_progress_ms).state;
+          const bool known = !isnan(duration) && duration > 0.0f;
+
+          float position = known && !isnan(elapsed) ? elapsed : 0.0f;
+          if (known) {
+
+            if (position < 0.0f)
+              position = 0.0f;
+            if (position > duration)
+              position = duration;
+          }
+
+          const int permille =
+              known ? static_cast<int>(lroundf(position * 1000.0f / duration)) : 0;
+          if (lv_slider_get_value(id(player_progress)) != permille)
+            lv_slider_set_value(id(player_progress), permille, LV_ANIM_OFF);
+
+          auto format = [](char *buf, size_t len, float ms) {
+            int total = static_cast<int>(ms / 1000.0f + 0.5f);
+            if (total < 0)
+              total = 0;
+            const int hours = total / 3600;
+            const int minutes = (total % 3600) / 60;
+            const int seconds = total % 60;
+            if (hours > 0)
+              snprintf(buf, len, "%d:%02d:%02d", hours, minutes, seconds);
+            else
+              snprintf(buf, len, "%d:%02d", minutes, seconds);
+          };
+
+          char elapsed_text[16];
+          char remaining_abs[16];
+          char remaining_text[17];
+          format(elapsed_text, sizeof(elapsed_text), position);
+          format(remaining_abs, sizeof(remaining_abs),
+                 known ? duration - position : 0.0f);
+          snprintf(remaining_text, sizeof(remaining_text), "-%s", remaining_abs);
+
+          if (strcmp(lv_label_get_text(id(player_time_elapsed)), elapsed_text) != 0)
+            lv_label_set_text(id(player_time_elapsed), elapsed_text);
+          if (strcmp(lv_label_get_text(id(player_time_remaining)), remaining_text) != 0)
+            lv_label_set_text(id(player_time_remaining), remaining_text);
+
+      - lambda: |-
+
+          if (id(music_volume_request) >= 0.0f)
+            return;
+          const int percent =
+              static_cast<int>(lroundf(id(sendspin_group_media_player).volume * 100.0f));
+          if (lv_slider_get_value(id(player_volume)) == percent)
+            return;
+
+          id(music_volume_request) = -1.0f;
+          lv_slider_set_value(id(player_volume), percent, LV_ANIM_OFF);
+          id(music_volume_request) = -1.0f;

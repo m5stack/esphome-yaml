@@ -1,0 +1,10 @@
+substitutions:
+  name: core2-bsp-v1-rev1
+  friendly_name: M5Stack Core2 v1.1 Base BSP
+
+packages:
+  board: !include board/system.yaml
+  power: !include board/axp2101.yaml
+  panel: !include board/display.yaml
+  audio: !include board/audio.yaml
+  sensors: !include services/sensors.yaml

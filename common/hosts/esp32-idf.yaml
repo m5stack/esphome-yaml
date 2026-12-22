@@ -1,0 +1,14 @@
+# Compile-test host for M5Stack Units and Modules.
+# This is not flashable firmware.
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.11.0
+
+esp32:
+  variant: esp32
+  framework:
+    type: esp-idf
+
+logger:

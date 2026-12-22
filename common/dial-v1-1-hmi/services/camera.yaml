@@ -1,0 +1,5 @@
+# M5Dial configuration: services/camera.yaml
+
+http_request:
+  timeout: 850ms
+  follow_redirects: false

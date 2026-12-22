@@ -1,0 +1,108 @@
+# Portrait boot splash: "TAB" rises in, "5" slides in, the wordmark holds, then the UI shows.
+# Logo artwork from M5Stack M5Tab5-UserDemo (MIT).
+
+substitutions:
+  splash_logo_tab_url: "https://raw.githubusercontent.com/m5stack/esphome-yaml/main/img/splash/logo_tab.png"
+  splash_logo_5_url: "https://raw.githubusercontent.com/m5stack/esphome-yaml/main/img/splash/logo_5.png"
+
+image:
+  - platform: file
+    id: splash_logo_tab
+    file: ${splash_logo_tab_url}
+    type: RGB565
+    transparency: opaque
+  - platform: file
+    id: splash_logo_5
+    file: ${splash_logo_5_url}
+    type: RGB565
+    transparency: opaque
+
+globals:
+  - id: splash_active
+    type: bool
+    restore_value: false
+    initial_value: "true"
+
+lvgl:
+  top_layer:
+    widgets:
+      - obj:
+          id: splash_overlay
+          width: 100%
+          height: 100%
+          radius: 0
+          border_width: 0
+          pad_all: 0
+          bg_color: 0xFFFFFF
+          bg_opa: 1
+          clickable: true
+          scrollable: false
+          on_boot:
+            - lvgl.widget.update:
+                id: splash_logo_tab_widget
+                align: CENTER
+                x: -34
+                y: 0
+            - lvgl.widget.update:
+                id: splash_logo_5_widget
+                align: CENTER
+                x: 94
+                y: 0
+            - delay: 400ms
+            - lvgl.animation.start:
+                id:
+                  - splash_tab_move
+                  - splash_tab_fade
+          widgets:
+            - image:
+                id: splash_logo_tab_widget
+                src: splash_logo_tab
+                align: CENTER
+                x: 0
+                y: 0
+                translate_y: 700
+                opa: 0
+            - image:
+                id: splash_logo_5_widget
+                src: splash_logo_5
+                align: CENTER
+                x: 0
+                y: 0
+                translate_x: 700
+
+  animations:
+    - id: splash_tab_move
+      duration: 600ms
+      timing: ease_out
+      on_stop:
+        - lvgl.animation.start:
+            id: splash_logo5_move
+      widgets:
+        - id: splash_logo_tab_widget
+          translate_y:
+            from: 700
+            to: 0
+
+    - id: splash_tab_fade
+      duration: 600ms
+      timing: ease_out
+      widgets:
+        - id: splash_logo_tab_widget
+          opa:
+            from: 0
+            to: 1
+
+    - id: splash_logo5_move
+      duration: 400ms
+      timing: ease_out
+      on_stop:
+        - delay: 1s
+        - globals.set:
+            id: splash_active
+            value: "false"
+        - lvgl.widget.hide: splash_overlay
+      widgets:
+        - id: splash_logo_5_widget
+          translate_x:
+            from: 700
+            to: 0

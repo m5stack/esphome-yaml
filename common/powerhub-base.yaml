@@ -1,0 +1,462 @@
+esphome:
+  min_version: 2026.12.0
+  name: powerhub
+  friendly_name: M5Stack PowerHub
+  name_add_mac_suffix: true
+  on_boot:
+    - priority: 250
+      then:
+        - m5_powerhub.read_time: powerhub_rtc
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: generic
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+  level: DEBUG
+
+wifi:
+  ap:
+
+captive_portal:
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+i2c:
+  sda:
+    number: GPIO45
+    ignore_strapping_warning: true
+  scl: GPIO48
+
+uart:
+  - id: rs485_bus
+    tx_pin: GPIO8
+    rx_pin: GPIO17
+    baud_rate: 115200
+  - id: can_bus
+    tx_pin: GPIO39
+    rx_pin: GPIO40
+    baud_rate: 115200
+
+external_components:
+  # The STM32 PowerHub protocol is only available in the M5Stack fork.
+  - source: github://m5stack/esphome@feat-powerhub
+    components: [m5_powerhub]
+    refresh: 0s
+
+m5_powerhub:
+  update_interval: 2s
+
+time:
+  - platform: m5_powerhub
+    id: powerhub_rtc
+    update_interval: never
+  - platform: homeassistant
+    on_time_sync:
+      - m5_powerhub.write_time: powerhub_rtc
+
+binary_sensor:
+  - platform: gpio
+    name: "USER Button"
+    entity_category: diagnostic
+    id: usr_sw2_binary_sensor
+    pin:
+      number: GPIO11
+      inverted: true
+  - platform: m5_powerhub
+    button:
+      name: "Top PMU Button"
+      entity_category: diagnostic
+  - platform: template
+    device_class: battery_charging
+    name: "Battery Charging"
+    entity_category: diagnostic
+    id: bat_charging
+    filters:
+      - timeout: 8s
+    on_state_change:
+      - script.execute: update_battery_lights
+      - if:
+          condition:
+            lambda: return x.value_or(false);
+          then:
+            - light.turn_on:
+                id: led_bat_charge
+                brightness: 30%
+                red: 0%
+                green: 100%
+                blue: 0%
+                effect: Slow Pulse
+          else:
+            - light.turn_off: led_bat_charge
+
+text_sensor:
+  - platform: m5_powerhub
+    vin_status:
+      name: "External Input Power Status"
+      entity_category: diagnostic
+      id: ext_vin_status_text_sensor
+      on_value:
+        - script.execute: update_battery_lights
+
+sensor:
+  - platform: m5_powerhub
+    battery_level:
+      name: "Battery Percentage"
+      entity_category: diagnostic
+      id: bat_level_sensor
+      filters:
+        - timeout: 8s
+      on_value:
+        - script.execute: update_battery_lights
+    battery_voltage:
+      name: "Battery Voltage"
+      entity_category: diagnostic
+      id: bat_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    battery_current:
+      name: "Battery Current"
+      entity_category: diagnostic
+      id: bat_curr_sensor
+      # M5Unified negates register 0x32 before testing for >10 mA.
+      # Evaluate each sample before the reporting delta can hide a crossing.
+      on_raw_value:
+        - lambda: |-
+            if (std::isfinite(x)) id(bat_charging).publish_state(x < -10.0f);
+            else id(bat_charging).invalidate_state();
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    grove_red_voltage:
+      name: "Port.A Voltage"
+      entity_category: diagnostic
+      id: grove_red_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    grove_red_current:
+      name: "Port.A Current"
+      entity_category: diagnostic
+      id: grove_red_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    grove_blue_voltage:
+      name: "Port.C Voltage"
+      entity_category: diagnostic
+      id: grove_blue_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    grove_blue_current:
+      name: "Port.C Current"
+      entity_category: diagnostic
+      id: grove_blue_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    can_voltage:
+      name: "CAN Voltage"
+      entity_category: diagnostic
+      id: can_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    can_current:
+      name: "CAN Current"
+      entity_category: diagnostic
+      id: can_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    rs485_voltage:
+      name: "RS485 Voltage"
+      entity_category: diagnostic
+      id: rs485_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    rs485_current:
+      name: "RS485 Current"
+      entity_category: diagnostic
+      id: rs485_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+    usb_voltage:
+      name: "USB Voltage"
+      entity_category: diagnostic
+      id: usb_volt_sensor
+      filters:
+        - delta: 50  # Only publish if voltage changes by 50mV
+    usb_current:
+      name: "USB Current"
+      entity_category: diagnostic
+      id: usb_curr_sensor
+      filters:
+        - delta: 20  # Only publish if current changes by 20mA
+
+switch:
+  - platform: m5_powerhub
+    channel: LED
+    internal: true
+    id: led_pwr_switch
+    restore_mode: DISABLED
+
+  - platform: m5_powerhub
+    channel: USB
+    name: "USB Power"
+    id: usb_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_usb_a
+          brightness: 30%
+          red: 70%
+          green: 20%
+          blue: 100%
+      - light.turn_on:
+          id: led_usb_c
+          brightness: 30%
+          red: 70%
+          green: 20%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off:
+          id: led_usb_a
+      - light.turn_off:
+          id: led_usb_c
+
+  - platform: m5_powerhub
+    channel: GROVE_RED
+    name: "Port.A Power"
+    id: grove_red_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_grove_red
+          brightness: 30%
+          red: 100%
+          green: 10%
+          blue: 5%
+    on_turn_off:
+      - light.turn_off:
+          id: led_grove_red
+
+  - platform: m5_powerhub
+    channel: GROVE_BLUE
+    name: "Port.C Power"
+    id: grove_blue_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_grove_blue
+          brightness: 30%
+          red: 0%
+          green: 55%
+          blue: 100%
+    on_turn_off:
+      - light.turn_off:
+          id: led_grove_blue
+
+  - platform: m5_powerhub
+    channel: RS485_CAN
+    name: "RS485&CAN Power"
+    id: rs485_can_pwr_switch
+    on_turn_on:
+      - light.turn_on:
+          id: led_rs485_can
+          brightness: 30%
+          red: 100%
+          green: 45%
+          blue: 0%
+    on_turn_off:
+      - light.turn_off:
+          id: led_rs485_can
+
+  - platform: m5_powerhub
+    channel: CHARGE
+    name: "Charge Power"
+    id: charge_pwr_switch
+    restore_mode: RESTORE_DEFAULT_ON
+  - platform: m5_powerhub
+    channel: VAMETER
+    name: "VAMeter Power"
+    id: vameter_pwr_switch
+    restore_mode: RESTORE_DEFAULT_ON
+
+select:
+  - platform: m5_powerhub
+    # Selecting Output immediately energizes the ports.
+    rs485_can_direction:
+      name: "RS485&CAN Power Direction"
+      id: rs485_can_dir
+    usb_mode:
+      name: "USB Mode"
+      id: usb_mode_select
+
+number:
+  - platform: m5_powerhub
+    rs485_can_output_voltage:
+      name: "RS485&CAN Output Voltage"
+      mode: "box"
+    rs485_can_current_limit:
+      name: "RS485&CAN Output Current Limit"
+      mode: "box"
+
+output:
+  - platform: template
+    type: binary
+    id: led_supply
+    write_action:
+      - switch.control:
+          id: led_pwr_switch
+          state: !lambda return state;
+
+light:
+  - platform: binary
+    name: "LED Power"
+    output: led_supply
+    restore_mode: RESTORE_DEFAULT_ON
+
+  # Linear RGB keeps the STM32 brightness register at the requested percentage.
+  - platform: m5_powerhub
+    channel: USB_A
+    name: "USB A Light"
+    id: led_usb_a
+    internal: true
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 350ms
+    gamma_correct: 1.0
+
+  - platform: m5_powerhub
+    channel: USB_C
+    name: "USB C Light"
+    id: led_usb_c
+    internal: true
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 350ms
+    gamma_correct: 1.0
+
+  - platform: m5_powerhub
+    channel: GROVE_BLUE
+    name: "Port.C Light"
+    id: led_grove_blue
+    internal: true
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 350ms
+    gamma_correct: 1.0
+
+  - platform: m5_powerhub
+    channel: GROVE_RED
+    name: "Port.A Light"
+    id: led_grove_red
+    internal: true
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 350ms
+    gamma_correct: 1.0
+
+  - platform: m5_powerhub
+    channel: RS485_CAN
+    name: "RS485&CAN Light"
+    id: led_rs485_can
+    internal: true
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 350ms
+    gamma_correct: 1.0
+
+  - platform: m5_powerhub
+    channel: CHARGE
+    name: "Battery Charge Light"
+    id: led_bat_charge
+    internal: true
+    gamma_correct: 1.0
+    default_transition_length: 350ms
+    effects:
+      - pulse:
+          name: "Slow Pulse"
+          min_brightness: 0%
+          max_brightness: 30%
+          transition_length: 0.5s
+          update_interval: 2s
+
+  - platform: m5_powerhub
+    channel: POWER_LEFT
+    name: "Power L Light"
+    id: led_pwr_l
+    internal: true
+    gamma_correct: 1.0
+    default_transition_length: 350ms
+    effects:
+      - pulse:
+          name: Provisioning
+          min_brightness: 0%
+          max_brightness: 30%
+          transition_length: 150ms
+          update_interval: 250ms
+
+  - platform: m5_powerhub
+    channel: POWER_RIGHT
+    name: "Power R Light"
+    id: led_pwr_r
+    internal: true
+    gamma_correct: 1.0
+    default_transition_length: 350ms
+    effects:
+      - pulse:
+          name: Provisioning
+          min_brightness: 0%
+          max_brightness: 30%
+          transition_length: 150ms
+          update_interval: 250ms
+
+globals:
+  - id: provisioning_active
+    type: bool
+    initial_value: 'false'
+  - id: provisioning_timed_out
+    type: bool
+    initial_value: 'false'
+
+script:
+  - id: update_battery_lights
+    mode: restart
+    then:
+      # Coalesce meter and status callbacks from the same poll.
+      - delay: 50ms
+      - lambda: |-
+          const float level = id(bat_level_sensor).state;
+          const auto &vin = id(ext_vin_status_text_sensor).state;
+          const bool charging = id(bat_charging).has_state() && id(bat_charging).state;
+          const bool valid = std::isfinite(level) && id(vameter_pwr_switch).state;
+          const bool powered = vin == "Input present";
+          const bool provisioning = id(provisioning_active) && !id(provisioning_timed_out);
+          uint32_t rgb = 0;
+          float brightness = 0.70f;
+          if (id(provisioning_active)) {
+            rgb = provisioning ? 0x00BFFF : 0xFF8000;
+            brightness = 0.30f;
+          } else if (powered) {
+            const bool full = valid && level >= 98 && id(bat_charging).has_state() && !charging;
+            rgb = (valid && charging) || full ? 0x00E676 : 0xFFFFFF;
+            if (valid && !charging && !full) brightness = 0.25f;
+          } else if (valid && vin == "No Input") {
+            constexpr uint32_t colors[] = {0xFF1744, 0xFF6D00, 0xFFC400, 0x00B0FF, 0x00E676};
+            rgb = colors[std::min(4, int(level) / 20)];
+          }
+          static uint32_t previous = UINT32_MAX;
+          const uint32_t state = rgb | (provisioning << 24) | ((brightness < 0.5f) << 25);
+          if (state == previous) return;
+          previous = state;
+          for (auto *led : {id(led_pwr_l), id(led_pwr_r)}) {
+            if (!rgb) {
+              led->turn_off().perform();
+              continue;
+            }
+            auto call = led->turn_on();
+            call.set_rgb((rgb >> 16) / 255.0f, ((rgb >> 8) & 255) / 255.0f, (rgb & 255) / 255.0f);
+            call.set_brightness(brightness);
+            call.set_effect(provisioning ? "Provisioning" : "None");
+            call.perform();
+          }

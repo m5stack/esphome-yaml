@@ -1,0 +1,15 @@
+# Tab5 panel backlight on GPIO22 via LEDC PWM.
+
+output:
+  - platform: ledc
+    id: backlight_pwm
+    pin: GPIO22
+    frequency: 20kHz
+
+light:
+  - platform: monochromatic
+    id: backlight
+    name: "Display backlight"
+    output: backlight_pwm
+    restore_mode: RESTORE_DEFAULT_ON
+    default_transition_length: 250ms

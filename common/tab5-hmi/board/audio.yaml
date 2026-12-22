@@ -1,0 +1,119 @@
+# Tab5 shared-I2S audio: ES7210 ADC (0x40), ES8388 DAC (0x10), and NS4150B amp.
+# MCLK GPIO30, BCLK GPIO27, LRCK GPIO29, ADC data GPIO28, DAC data GPIO26.
+
+esp_aec:
+  id: aec
+  sample_rate: 16000
+
+  mode: sr_low_cost
+  filter_length: 4
+
+esp_audio_stack:
+  id: audio_stack
+
+  sample_rate: 48000
+  output_sample_rate: 16000
+  bits_per_sample: 16
+  slot_bit_width: 16
+
+  mclk_multiple: 256
+
+  num_channels: 2
+  speaker_channels: 2
+  mic_channel: left
+
+  processor_id: aec
+  aec_reference: ring_buffer
+  aec_reference_buffer_ms: 80
+
+  master_volume_min_db: -30.0
+
+  task_priority: 12
+
+  i2s_mclk_pin: GPIO30
+  i2s_bclk_pin: GPIO27
+  i2s_lrclk_pin: GPIO29
+  i2s_din_pin: GPIO28
+  i2s_dout_pin: GPIO26
+
+  codec:
+    i2c_id: bsp_bus
+    input:
+      type: es7210
+      address: 0x40
+
+      mic_selected: 0x01
+
+      gain_db: 18.0
+    output:
+      type: es8388
+      address: 0x10
+
+  on_amplifier_required:
+    then:
+      - lambda: id(amp_requested) = true;
+      - script.execute: update_amp
+  on_amplifier_idle:
+    then:
+      - lambda: id(amp_requested) = false;
+      - script.execute: update_amp
+
+  on_start:
+    then:
+      - script.execute: dac_tuning
+
+globals:
+  - id: amp_requested
+    type: bool
+    restore_value: false
+    initial_value: "false"
+
+script:
+  - id: update_amp
+    then:
+      - if:
+          condition:
+            lambda: return id(amp_requested) && !id(headphones).state;
+          then:
+            - switch.turn_on: speaker_enable
+          else:
+            - switch.turn_off: speaker_enable
+
+  - id: dac_tuning
+    then:
+      - lambda: |-
+
+          static const uint8_t regs[][2] = {
+              {0x07, 0x7C},
+              {0x1C, 0x08},
+              {0x27, 0xB8},
+              {0x2A, 0xB8},
+              {0x2E, 0x1E},
+              {0x2F, 0x1E},
+          };
+          for (const auto &r : regs) {
+            const uint8_t frame[2] = {r[0], r[1]};
+            id(bsp_bus).write(0x10, frame, sizeof(frame));
+          }
+
+          uint8_t reg = 0x27, v27 = 0, v2a = 0;
+          id(bsp_bus).write(0x10, &reg, 1);
+          id(bsp_bus).read(0x10, &v27, 1);
+          reg = 0x2A;
+          id(bsp_bus).write(0x10, &reg, 1);
+          id(bsp_bus).read(0x10, &v2a, 1);
+          ESP_LOGI("dac", "ES8388 mixer L=0x%02X R=0x%02X (expect 0xB8/0xB8)", v27, v2a);
+
+microphone:
+  - platform: esp_audio_stack
+    id: tab5_mic
+    esp_audio_stack_id: audio_stack
+
+speaker:
+  - platform: esp_audio_stack
+    id: tab5_speaker
+    esp_audio_stack_id: audio_stack
+
+    buffer_duration: 500ms
+    timeout: 1s
+
