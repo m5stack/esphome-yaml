@@ -1,0 +1,170 @@
+substitutions:
+  stopwatch_repo: allen1279960730/esphome-yaml
+  stopwatch_ref: StopWatch
+  stopwatch_image_base_url: https://raw.githubusercontent.com/${stopwatch_repo}/refs/heads/${stopwatch_ref}/img/stopwatch-hmi
+
+esphome:
+  name: m5-stopwatch
+  friendly_name: M5Stack StopWatch
+  name_add_mac_suffix: true
+  min_version: 2026.12.2
+  on_boot:
+    priority: -100
+    then:
+      - lambda: |-
+          watchha::bind(id(target_light), id(target_fan), id(target_climate),
+                        id(target_media_player), id(target_camera), id(target_watch_speaker));
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    version: 5.5.6
+    sdkconfig_options:
+      CONFIG_ESP_MAIN_TASK_STACK_SIZE: "10240"
+      CONFIG_FATFS_LFN_HEAP: "y"
+      CONFIG_FREERTOS_HZ: "1000"
+      CONFIG_MCUI_RENDER_VECTOR: "y"
+      CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES: "2"
+      CONFIG_LWIP_MAX_SOCKETS: "16"
+
+# The StopWatch HAL owns the radio and captive portal. Do not add wifi: here.
+network:
+  enable_ipv6: false
+mdns:
+api:
+  id: native_api
+  port: 6053
+  encryption: {}
+  reboot_timeout: 0s
+  max_connections: 3
+  homeassistant_services: true
+  homeassistant_states: true
+provisioning:
+  timeout: 15min
+preferences:
+  flash_write_interval: 1s
+external_components:
+  - source:
+      type: git
+      url: https://github.com/${stopwatch_repo}
+      ref: ${stopwatch_ref}
+      path: common/stopwatch-hmi/runtime
+    components: [watch_mic]
+    refresh: 0s
+
+watch_mic:
+  image_url: ${stopwatch_image_base_url}/dashboard.png
+  ui_font: gfonts://Roboto@500
+  fallback_font: gfonts://Noto Sans SC@500
+  chinese_glyphs: true
+
+microphone:
+  - platform: watch_mic
+    id: watch_microphone
+speaker:
+  - platform: watch_mic
+    id: watch_speaker
+psram:
+  mode: octal
+  speed: 80MHz
+sendspin:
+  id: watch_hub
+  task_stack_in_psram: true
+media_source:
+  - platform: sendspin
+    id: watch_stream
+    codecs: [FLAC, PCM]
+    sample_rate: 44100
+    bits_per_sample: 16
+    buffer_size: 384000
+    task_stack_in_psram: true
+media_player:
+  - platform: watch_mic
+    id: watch_music
+    stream: watch_stream
+    name: Watch Speaker
+# No fixed timezone: use the time and timezone provided by Home Assistant.
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time_sync:
+      then:
+        - lambda: watchha::scheduleRtcSync();
+voice_assistant:
+  id: assist
+  microphone: watch_microphone
+  speaker: watch_speaker
+  noise_suppression_level: 1
+  auto_gain: 12dBFS
+  on_listening:
+    - lambda: watchha::listening();
+  on_intent_end:
+    - lambda: watchha::intentDone();
+  on_end:
+    - lambda: watchha::speechEnd();
+  on_tts_start:
+    - lambda: watchha::reply(x);
+  on_error:
+    - lambda: watchha::error(code);
+interval:
+  - interval: 40ms
+    then:
+      - lambda: watchha::poll();
+text:
+  - platform: template
+    id: target_light
+    name: Light Entity ID
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: target_fan
+    name: Fan Entity ID
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: target_climate
+    name: AC Entity ID
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: target_media_player
+    name: Music Entity ID
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: target_watch_speaker
+    name: Watch Speaker Entity ID
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: target_camera
+    name: Camera Entity ID
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+

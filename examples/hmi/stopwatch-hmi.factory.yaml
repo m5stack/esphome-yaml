@@ -1,0 +1,10 @@
+packages:
+  m5stack-stopwatch-hmi: !include ../../common/stopwatch-hmi/stopwatch-hmi-base.yaml
+
+esphome:
+  project:
+    name: m5stack.stopwatch-hmi
+    version: "2026.12.23"
+
+dashboard_import:
+  package_import_url: github://${stopwatch_repo}/common/stopwatch-hmi/stopwatch-hmi-base.yaml@${stopwatch_ref}

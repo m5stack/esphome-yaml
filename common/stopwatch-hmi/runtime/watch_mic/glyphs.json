@@ -1,0 +1,86 @@
+{
+  "ArcClockFont": [
+    28,
+    33,
+    26,
+    " -.0123456789:ALOP"
+  ],
+  "LauncherTitleFont": [
+    24,
+    27,
+    22,
+    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+  ],
+  "StopwatchButtonFont": [
+    24,
+    29,
+    23,
+    "0123456789ADEFHILMNOPRSTUW"
+  ],
+  "StopwatchElapsedFont": [
+    48,
+    55,
+    43,
+    ".123456789:O"
+  ],
+  "UiCommissioner108": [
+    100,
+    98,
+    84,
+    "(0123456789:"
+  ],
+  "UiMontserrat16": [
+    16,
+    18,
+    15,
+    " %-.0123456789:XYZ"
+  ],
+  "UiMontserrat24": [
+    24,
+    27,
+    22,
+    " !-./0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+  ],
+  "UiMontserrat28": [
+    28,
+    30,
+    25,
+    " !-./0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+  ],
+  "UiMontserrat36": [
+    36,
+    40,
+    33,
+    "0123456789:"
+  ],
+  "g20": [
+    20,
+    0,
+    0,
+    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·“”…›、。！，？"
+  ],
+  "g24": [
+    24,
+    0,
+    0,
+    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·“”…›、。！，？"
+  ],
+  "g36": [
+    36,
+    0,
+    0,
+    " ABCFHLMSaceghilmnoprstuw"
+  ],
+  "g43": [
+    43,
+    0,
+    0,
+    " %0123456789ABCHNOaefglnorstuw°"
+  ],
+  "g59": [
+    59,
+    0,
+    0,
+    "%0123456789:"
+  ]
+}
