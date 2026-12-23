@@ -9,6 +9,7 @@ ROOT = Path(__file__).parent
 DEPENDENCIES = ['esp32','api','psram','voice_assistant']
 CONFIG_SCHEMA = cv.Schema({
     cv.Required('image_url'): cv.url,
+    cv.Required('sound_url'): cv.url,
     cv.Required('ui_font'): font.font_file_schema,
     cv.Required('fallback_font'): font.font_file_schema,
     cv.Optional('chinese_glyphs',default=True): cv.boolean,

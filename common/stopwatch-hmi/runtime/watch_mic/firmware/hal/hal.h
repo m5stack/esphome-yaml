@@ -163,6 +163,7 @@ public:
     void audioRecord(std::vector<int16_t>& data, uint16_t durationMs, float gain = 30.0f);
     // Positive: sent, zero: local effect busy, negative: codec error.
     int audioStream(int16_t* samples, size_t count);
+    void playBootSfx();
     void audioPlay(std::vector<int16_t>& data, bool async = true);
 
     struct AudioSpectrumFrame {

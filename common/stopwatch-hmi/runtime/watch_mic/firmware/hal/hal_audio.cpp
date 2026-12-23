@@ -521,5 +521,24 @@ void Hal::updateAudioSpectrum()
 
 namespace {
 
+extern const uint8_t _boot_sfx_start[] asm("_binary_boot_sfx_bin_start");
+extern const uint8_t _boot_sfx_end[] asm("_binary_boot_sfx_bin_end");
 
 }  // namespace
+
+void Hal::playBootSfx()
+{
+    mclog::tagInfo(_tag, "play boot sfx");
+
+    const std::size_t byte_count = _boot_sfx_end - _boot_sfx_start;
+    if (byte_count == 0 || (byte_count % sizeof(int16_t)) != 0) {
+        mclog::tagError(_tag, "boot sfx binary has invalid size: {}", byte_count);
+        return;
+    }
+
+    const auto* samples     = reinterpret_cast<const int16_t*>(_boot_sfx_start);
+    const std::size_t count = byte_count / sizeof(int16_t);
+    std::vector<int16_t> pcm(samples, samples + count);
+
+    audioPlay(pcm, true);
+}

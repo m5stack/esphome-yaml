@@ -55,6 +55,7 @@ external_components:
     refresh: 0s
 
 watch_mic:
+  sound_url: https://raw.githubusercontent.com/${stopwatch_repo}/refs/heads/${stopwatch_ref}/sound/stopwatch-hmi/startup.wav
   image_url: ${stopwatch_image_base_url}/dashboard.png
   ui_font: gfonts://Roboto@500
   fallback_font: gfonts://Noto Sans SC@500

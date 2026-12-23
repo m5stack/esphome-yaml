@@ -25,6 +25,8 @@ def unpack(archive, dest):
     with zipfile.ZipFile(archive) as z:
         for item in z.infolist():
             rel = item.filename.partition('/')[2]
+            if dest.name == 'lvgl' and rel.startswith('Kconfig'):
+                continue  # Use the factory compile definitions, not LVGL Kconfig defaults.
             if item.is_dir() or not rel.startswith(('src/','include/','third_party/','backends/',
                         'bmi','bmm','cmake/','CMakeLists.txt','Kconfig','lvgl.h','lv_conf_template.h','env_support/')):
                 continue

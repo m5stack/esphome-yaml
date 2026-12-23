@@ -1,5 +1,6 @@
 """Build LVGL 8 and Mooncake assets from a remote atlas and Google Fonts."""
 import io
+import wave
 import json
 from pathlib import Path
 import zlib
@@ -82,6 +83,13 @@ def render_fonts(config, out, blob, header):
 
 
 def generate(config, out):
+    out.mkdir(exist_ok=True,parents=True)
+    sound = config['sound_url']
+    wav = external_files.download_content(sound,external_files.compute_local_file_path('stopwatch',sound),timeout=90)
+    with wave.open(io.BytesIO(wav)) as stream:
+        if stream.getparams()[:3] != (1,2,44100):
+            raise ValueError('Expected 44.1 kHz mono PCM16 startup sound')
+        (out/'boot_sfx.bin').write_bytes(stream.readframes(stream.getnframes()))
     url = config['image_url']
     cached = external_files.compute_local_file_path('stopwatch',url)
     data = external_files.download_content(url,cached,timeout=90)
