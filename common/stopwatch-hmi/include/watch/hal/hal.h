@@ -107,7 +107,10 @@ class IDisplayBackend;
 
 class Hal {
 public:
-    void init();
+    bool init(int port);
+    void display_init();
+    void touchpad_init();
+    void start_services();
 
     /* --------------------------------- System --------------------------------- */
     void delay(std::uint32_t ms);
@@ -257,15 +260,12 @@ private:
     int _bl_brightness = 80;
     friend class AudioCodec;
 
-    void i2c_init();
-    void i2c_detect();
+    bool i2c_init(int port);
     void pmic_init();
     bool pmic_get_pwr_btn_state();
     void ioe_init();
     void ioe_tp_reset();
     void ioe_speaker_enable(bool enable);
-    void display_init();
-    void touchpad_init();
     bool sample_touch(TouchSample& sample);
     void input_sampler_init();
     void input_sampler_loop();

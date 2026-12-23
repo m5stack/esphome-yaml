@@ -1,5 +1,8 @@
 # M5Stack StopWatch configuration: board/rtc.yaml
 
+stopwatch_hw:
+  rtc_address: 0x32
+
 # No fixed timezone: use the time and timezone provided by Home Assistant.
 time:
   - platform: homeassistant

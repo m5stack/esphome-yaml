@@ -33,7 +33,6 @@ int _l3b_en_retry_count               = 0;
 #define PY32_MUX_CTR_PIN       M5IOE1_PIN_1   // GPIO_PIN_1 (PB5-IO1): CH442E MUX CONTROL
 #define PY32_AU_EN_PIN         M5IOE1_PIN_3   // GPIO_PIN_3 (PA1-IO3): AUDIO ENABLE
 #define PY32_MOTOR_PWM_CHANNEL 0
-#define SPK_PA_PIN             static_cast<gpio_num_t>(watch_config::outputs_amplifier_pin)
 
 void _vibrator_init();
 
@@ -79,8 +78,7 @@ void Hal::ioe_init()
 
     _ioe->setPwmFrequency(5000);
 
-    gpio_set_direction(SPK_PA_PIN, GPIO_MODE_OUTPUT);
-    gpio_set_level(SPK_PA_PIN, 0);
+    stopwatch::set_amplifier(false);
 
     _vibrator_init();
 
@@ -112,11 +110,11 @@ void Hal::ioe_speaker_enable(bool enable)
 
     if (enable) {
         _ioe->digitalWrite(PY32_SPK_PA_PIN, 1);
-        gpio_set_level(SPK_PA_PIN, 1);
+        stopwatch::set_amplifier(true);
         vTaskDelay(10 / portTICK_PERIOD_MS);
     } else {
         _ioe->digitalWrite(PY32_SPK_PA_PIN, 0);
-        gpio_set_level(SPK_PA_PIN, 0);
+        stopwatch::set_amplifier(false);
         vTaskDelay(10 / portTICK_PERIOD_MS);
     }
 }

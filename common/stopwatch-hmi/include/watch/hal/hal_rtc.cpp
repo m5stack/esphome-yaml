@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <stopwatch_board.h>
 #include "hal.h"
 #include "utils/settings/settings.h"
 #include "drivers/rx8130/rx8130.h"
@@ -50,7 +51,7 @@ void Hal::rtc_init()
     mclog::tagInfo(_tag, "init");
 
     _rx8130 = std::make_unique<RX8130_Class>();
-    if (!_rx8130->begin(_i2c_bus)) {
+    if (!_rx8130->begin(_i2c_bus, watch_config::rtc_address)) {
         _rx8130.reset();
         mclog::tagError(_tag, "init failed");
         return;

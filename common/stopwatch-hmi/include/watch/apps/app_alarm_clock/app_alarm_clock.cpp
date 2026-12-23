@@ -28,19 +28,8 @@ void AppAlarmClock::onCreate()
         return;
     }
 
-    _alarm_clock->setTriggerCallback([](const model::AlarmClock::Time24& time) {
-        auto& hal         = GetHAL();
-        auto trigger_view = std::make_unique<view::AlarmTriggerView>(time);
-
-        if (!hal.getBackLightBrightness()) hal.setBackLightBrightness(80);
-        hal.startAlarm();
-        while (!trigger_view->update()) {
-            hal.feedTheDog();
-            hal.delay(10);
-        }
-        hal.stopAlarm();
-        hal.invalidateMooncakeFrame();
-    });
+    extern void show_watch_alarm(const model::AlarmClock::Time24 &time);
+    _alarm_clock->setTriggerCallback(show_watch_alarm);
 }
 
 void AppAlarmClock::onOpen()

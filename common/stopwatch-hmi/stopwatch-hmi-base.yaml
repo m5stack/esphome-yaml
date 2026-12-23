@@ -12,12 +12,19 @@ packages:
   - !include board/core.yaml
   - !include services/logging.yaml
   - !include services/network.yaml
+  - !include board/bus.yaml
+  - !include board/outputs.yaml
+  - !include board/display.yaml
+  - !include board/touch.yaml
   - !include board/buttons.yaml
   - !include board/audio.yaml
   - !include board/rtc.yaml
+  - !include board/imu.yaml
   - !include services/bindings.yaml
   - !include services/music.yaml
   - !include services/voice_assistant.yaml
+  - !include services/camera.yaml
+  - !include ui/layout.yaml
   - !include ui/tick.yaml
   - !include ui/settings.yaml
   - !include theme/images.yaml
@@ -31,5 +38,5 @@ external_components:
       url: https://github.com/${stopwatch_repo}
       ref: ${stopwatch_ref}
       path: common/stopwatch-hmi/include
-    components: [watch_mic]
+    components: [stopwatch_hw, watch_mic]
     refresh: 0s

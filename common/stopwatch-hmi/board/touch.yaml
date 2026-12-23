@@ -1,0 +1,18 @@
+# M5Stack StopWatch configuration: board/touch.yaml
+
+# Probe CST820 first, then CST9217 on newer units. Share samples with the stock apps.
+touchscreen:
+  - platform: stopwatch_hw
+    id: watch_touch
+    display: watch_display
+    interrupt_pin: GPIO13
+    update_interval: 8ms
+    max_age: 50ms
+    on_touch:
+      - lambda: stopwatch::touch(touch.x, touch.y);
+    on_update:
+      - lambda: |-
+          if (!touches.empty() && touches[0].state == esphome::touchscreen::STATE_UPDATED)
+            stopwatch::touch(touches[0].x, touches[0].y);
+    on_release:
+      - lambda: stopwatch::release();

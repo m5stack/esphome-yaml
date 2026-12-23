@@ -234,8 +234,10 @@ bool photo(uint8_t *dest,bool music,uint32_t art) {
     std::lock_guard lock(imageLock);
     if (!ready || !frame || music!=isCover || art!=artRevision) return false;
     const int side=music?coverSide:466;
-    // The 16-bit LGFX sprite and LV_COLOR_16_SWAP both use big-endian RGB565.
-    memcpy(dest,frame->getBuffer(),side*side*2);
+    // LGFX sprite memory is swapped RGB565; LVGL 9 uses native little endian.
+    auto src = static_cast<const uint16_t *>(frame->getBuffer());
+    auto out = reinterpret_cast<uint16_t *>(dest);
+    for (int i = 0; i < side * side; ++i) out[i] = __builtin_bswap16(src[i]);
     ready=false;
     if(music)frame.reset();else ++cameraReads;
     return true;

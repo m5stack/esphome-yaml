@@ -119,14 +119,20 @@ def generate(config, out):
         if fmt in ('RGB','RGBA','L'):
             (out / (key+'.h')).write_text(stock_header(key,fmt,image),'utf8')
             continue
+        # LVGL 9 uses native RGB565 and a separate alpha plane, not LVGL 8 interleaving.
         if fmt == 'ALPHA_8BIT':
             raw = image.getchannel('A').tobytes()
+            fmt = 'A8'
         else:
-            raw = b''.join(rgb565(r,g,b)+(bytes([a]) if fmt.endswith('ALPHA') else b'')
-                           for r,g,b,a in image.getdata())
+            raw = b''.join(rgb565(r,g,b)[::-1] for r,g,b,a in image.getdata())
+            if fmt.endswith('ALPHA'):
+                raw += image.getchannel('A').tobytes()
+                fmt = 'RGB565A8'
+            else:
+                fmt = 'RGB565'
         packed = zlib.compress(raw,9)
         ids.append(key)
-        images.append(f'{{{w},{h},LV_IMG_CF_{fmt},{len(blob)},{len(packed)},{len(raw)}}}')
+        images.append(f'{{{w},{h},LV_COLOR_FORMAT_{fmt},{len(blob)},{len(packed)},{len(raw)}}}')
         blob.extend(packed)
     header = ['namespace ui_data {','enum Id {'+','.join(ids)+',Count};',
               'constexpr Asset images[]={'+',\n'.join(images)+'};']

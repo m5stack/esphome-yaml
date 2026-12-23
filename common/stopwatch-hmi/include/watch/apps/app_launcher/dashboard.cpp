@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-// The device and the host smoke test share this LVGL renderer and gesture state machine.
+// Render the active ESPHome page; only the ESPHome loop may touch LVGL.
 #include <stopwatch_ui.h>
+#include <stopwatch_board.h>
+#include <lvgl_private.h>
 #include "dashboard.h"
 #include "watch_ha.h"
 #include <lvgl.h>
@@ -27,14 +29,15 @@ struct Asset { int w,h,format; unsigned offset,packed,bytes; };
 struct Glyph { uint32_t code,offset; uint8_t advance,w,h; int8_t x,y; };
 #include <assets/dashboard_data.h>
 using namespace ui_data;
-constexpr int W=468,H=466;
+static constexpr lv_text_attributes_t text_attributes{};
+constexpr int W=watch_config::display_width,H=watch_config::display_height;
 constexpr uint32_t guideDurationMs=watch_config::guide_duration;
 constexpr unsigned white=0xf5f9ff, muted=0xaab3c1, dark=0x101620, blue=0xadc1ff;
-constexpr unsigned accent[]={0x77e5ff,0xff9db6,blue,0xffd17b,0x7ccaff,0x9be4b8,0x68ebcc};
-constexpr unsigned modeColor[]={0x7ccaff,0xffac78,0x6fe2db,0xbcadff};
+constexpr auto& accent=watch_config::accent_colors;
+constexpr auto& modeColor=watch_config::mode_colors;
 constexpr Id icons[]={home0,home1,home2,home3,home4,home5,home6,home7,home8};
-constexpr auto& names=watch_config::labels;
-constexpr const char* modes[]={"Cool","Heat","Dry","Auto"};
+constexpr auto& names=watch_config::menu_labels;
+constexpr auto& modes=watch_config::mode_labels;
 constexpr Id symbols[]={ic_snow,ic_sun,ic_drop,ic_auto};
 constexpr Id modeSmall[]={sm_snow,sm_sun,sm_drop,sm_auto};
 constexpr const char* wind[]={"Auto","Low","Med","High"};
@@ -46,7 +49,7 @@ constexpr const char* saverTimes[]={"30 s","1 min","30 min","60 min"};
 constexpr uint32_t timeoutMs[]={15000,30000,60000,0};
 constexpr uint32_t saverMs[]={30000,60000,1800000,3600000};
 enum Setting { Brightness,DisplayOff,SaverDelay,Feedback,Wifi,Volume };
-constexpr const char* items[]={"Brightness","Screen off","Screensaver","Buttons","Wi-Fi","Volume"};
+constexpr auto& items=watch_config::settings_labels;
 enum class Screen { Active,Saver,Off };
 enum App { Assist,Music,Setup,Light,AC,Camera,Fan,Alarm,Stopwatch };
 struct SettingsList {
@@ -99,10 +102,12 @@ struct Touch {
     Axis axis=Axis::Pending;
     int firstSelection=0;
 } touch;
-lv_disp_drv_t driver;
-lv_disp_draw_buf_t drawBuffer;
-lv_disp_t* display=nullptr;
-lv_img_dsc_t sprites[Count]={};
+lv_obj_t *surface=nullptr;
+bool initialized=false, active=false;
+Hal::TouchPoint pointer;
+void setPointer(int x,int y){pointer={1,x,y};}
+void releasePointer(){pointer={};}
+lv_image_dsc_t sprites[Count]={};
 uint8_t *scene=nullptr;
 int cached=-1;
 tinfl_decompressor* decoder;
@@ -125,7 +130,8 @@ bool load(int id){
         if(!large) free(out);
         cached=-1;return false;
     }
-    img.header.cf=a.format;img.header.w=a.w;img.header.h=a.h;img.data=out;img.data_size=a.bytes;
+    img.header.magic=LV_IMAGE_HEADER_MAGIC;img.header.cf=a.format;
+    img.header.stride=a.w*(a.format==LV_COLOR_FORMAT_A8?1:2);img.header.w=a.w;img.header.h=a.h;img.data=out;img.data_size=a.bytes;
     if(large) cached=id;
     return true;
 }
@@ -140,9 +146,18 @@ const Glyph* glyph(const lv_font_t* f,uint32_t cp){
 bool metrics(const lv_font_t* f,lv_font_glyph_dsc_t* d,uint32_t cp,uint32_t){
     auto p=glyph(f,cp);if(!p)return false;
     d->adv_w=p->advance;d->box_w=p->w;d->box_h=p->h;d->ofs_x=p->x;d->ofs_y=p->y;
-    d->bpp=4;d->is_placeholder=0;return true;
+    d->format=LV_FONT_GLYPH_FORMAT_A4;d->gid.index=p->offset;d->is_placeholder=0;return true;
 }
-const uint8_t* bitmap(const lv_font_t* f,uint32_t cp){auto g=glyph(f,cp);return g?art+g->offset:nullptr;}
+const void* bitmap(lv_font_glyph_dsc_t* g,lv_draw_buf_t* buf){
+    if(!buf)return nullptr;
+    auto src=art+g->gid.index;
+    for(unsigned y=0,i=0;y<g->box_h;++y){
+        auto row=buf->data+y*buf->header.stride;
+        for(unsigned x=0;x<g->box_w;++x,++i)
+            row[x]=((src[i/2]>>((i&1)?0:4))&15)*17;
+    }
+    return buf;
+}
 const lv_font_t* font(int px){
     static constexpr FontSet sets[]={{g20,std::size(g20)},{g24,std::size(g24)},{g36,std::size(g36)},{g43,std::size(g43)},{g59,std::size(g59)}};
     static lv_font_t fonts[5]={};
@@ -151,11 +166,11 @@ const lv_font_t* font(int px){
     return &f;
 }
 // HTML uses a 466 x 466 viewBox. Center it on the controller's 468-pixel transfer window.
-lv_area_t area(int x,int y,int w,int h){return {lv_coord_t(x+1),lv_coord_t(y),lv_coord_t(x+w),lv_coord_t(y+h-1)};}
-lv_point_t pt(int x,int y){return {lv_coord_t(x+1),lv_coord_t(y)};}
+lv_area_t area(int x,int y,int w,int h){return {int32_t(x+1),int32_t(y),int32_t(x+w),int32_t(y+h-1)};}
+lv_point_t pt(int x,int y){return {int32_t(x+1),int32_t(y)};}
 void dirty(int x=0,int y=0,int w=466,int h=466){
     if(w==466){x=-1;w=W;}
-    auto r=area(x,y,w,h);lv_obj_invalidate_area(lv_scr_act(),&r);
+    auto r=area(x,y,w,h);lv_obj_invalidate_area(surface,&r);
 }
 void SettingsList::moveTo(int pixels){
     pixels=std::clamp(pixels,0,limit);
@@ -208,7 +223,7 @@ struct ReplyLine {
         const auto *f=font(24);
         for(uint32_t i=0;i<str.size();){
             const uint32_t start=i;
-            auto cp=_lv_txt_encoded_next(str.c_str(),&i);
+            auto cp=lv_text_encoded_next(str.c_str(),&i);
             if(cp<=32){if(pixels)pixels+=lv_font_get_glyph_width(f,' ',0);continue;}
             int ms=210;
             if(cp<128){
@@ -219,7 +234,7 @@ struct ReplyLine {
             auto word=str.substr(start,i-start);
             if(strchr(".!?",word.back()) || word=="。" || word=="！" || word=="？")ms+=280;
             else if(strchr(",;:",word.back()) || word=="，" || word=="、")ms+=135;
-            int w=lv_txt_get_width(word.c_str(),word.size(),f,0,LV_TEXT_FLAG_NONE);
+            int w=lv_text_get_width(word.c_str(),word.size(),f,&text_attributes);
             duration+=ms;words.push_back({std::move(word),pixels,w,duration});pixels+=w;
         }
     }
@@ -291,8 +306,8 @@ void command(watchha::Op op,int v=0){
     else s.link.busy=true;
 }
 struct Paint {
-    lv_draw_ctx_t* ctx;
-    bool visible(const lv_area_t& r){return _lv_area_is_on(&r,ctx->clip_area);}
+    lv_layer_t* ctx;
+    bool visible(const lv_area_t& r){return lv_area_is_on(&r,&ctx->_clip_area);}
     void box(int x,int y,int w,int h,int radius,unsigned color,int opacity=255,unsigned border=0,int stroke=0){
         auto r=area(x,y,w,h);if(!visible(r))return;
         lv_draw_rect_dsc_t d;lv_draw_rect_dsc_init(&d);d.bg_color=lv_color_hex(color);d.bg_opa=opacity;d.radius=radius;
@@ -305,14 +320,14 @@ struct Paint {
         if(!visible(r))return;
         lv_draw_label_dsc_t d;lv_draw_label_dsc_init(&d);d.font=f;d.color=lv_color_hex(color);
         d.align=align<0?LV_TEXT_ALIGN_LEFT:align>0?LV_TEXT_ALIGN_RIGHT:LV_TEXT_ALIGN_CENTER;
-        lv_draw_label(ctx,&d,&r,str.c_str(),nullptr);
+        d.text=str.c_str();d.text_local=1;lv_draw_label(ctx,&d,&r);
     }
     void response(unsigned c){
         auto& line=replyLine;
-        const auto* original=ctx->clip_area;
+        const auto original=ctx->_clip_area;
         lv_area_t clip,viewport=area(233-line.width/2,323,line.width,38);
-        if(!_lv_area_intersect(&clip,original,&viewport))return;
-        ctx->clip_area=&clip;
+        if(!lv_area_intersect(&clip,&original,&viewport))return;
+        ctx->_clip_area=clip;
         int left=233-std::min(line.width,line.pixels)/2-line.offset;
         for(int i=0;i<int(line.words.size());++i){
             auto& word=line.words[i];int x=left+word.x;
@@ -321,12 +336,12 @@ struct Paint {
             bool reading=s.link.busy && line.current>=0;
             text(x,342,word.text,24,!reading?white:i==line.current?c:i<line.current?muted:white,-1,word.w+4);
         }
-        ctx->clip_area=original;
+        ctx->_clip_area=original;
     }
     void oneLine(int y,std::string str,int px,int width,unsigned color=white){
-        auto fits=[&](){return lv_txt_get_width(str.c_str(),str.size(),font(px),0,LV_TEXT_FLAG_NONE)<=width;};
+        auto fits=[&](){return lv_text_get_width(str.c_str(),str.size(),font(px),&text_attributes)<=width;};
         if(!fits()){
-            do{str.pop_back();}while(!str.empty() && lv_txt_get_width(str.c_str(),str.size(),font(px),0,LV_TEXT_FLAG_NONE)>width-24);
+            do{str.pop_back();}while(!str.empty() && lv_text_get_width(str.c_str(),str.size(),font(px),&text_attributes)>width-24);
             str+="...";
         }
         text(233,y,str,px,color);
@@ -336,9 +351,9 @@ struct Paint {
         auto r=area(x-a.w/2,y-pivotY,a.w,a.h);
         // A rotated hand can extend beyond the untransformed strip; LVGL clips after rotation.
         if((!angle&&!visible(r))||!load(id))return;
-        lv_draw_img_dsc_t d;lv_draw_img_dsc_init(&d);d.opa=opacity;d.recolor=lv_color_hex(color);
-        d.angle=angle;d.pivot={lv_coord_t(a.w/2),lv_coord_t(pivotY)};d.antialias=1;
-        lv_draw_img(ctx,&d,&r,&sprites[id]);
+        lv_draw_image_dsc_t d;lv_draw_image_dsc_init(&d);d.opa=opacity;d.recolor=lv_color_hex(color);
+        d.rotation=angle;d.pivot={int32_t(a.w/2),int32_t(pivotY)};d.antialias=1;
+        {d.src=&sprites[id];lv_draw_image(ctx,&d,&r);}
     }
     void btn(int x,int y,int icon,bool on,unsigned color,int r=31){
         box(x-r,y-r,2*r,2*r,r,on?color:0x222831,255,on?color:0x3c4249,1);
@@ -407,24 +422,18 @@ struct Paint {
         text(233,390,"Done",20,muted);
     }
     void home(){
-        text(233,37,timeText(s.shownMinute/60,s.shownMinute%60));
         image(icons[s.app],233,218);image(ic_left,35,233);image(ic_right,431,233);
-        dot(233,339,9,configured(s.app)?0x54e3a1:0xff626c);
-        text(233,386,names[s.app],36);
-        for(int i=0,x=172;i<9;i++){
-            bool on=i==s.app;box(x,424,on?18:6,6,3,on?0x91dbb5:0x393f49);x+=on?25:13;
-        }
     }
     void dial(){
         int minimum=s.detail==Brightness?5:0;int q=(s.draft-minimum)*270/(100-minimum);
         auto center=pt(233,233);lv_draw_arc_dsc_t d;lv_draw_arc_dsc_init(&d);d.width=15;d.rounded=true;
-        d.color=lv_color_hex(0x282e3a);lv_draw_arc(ctx,&d,&center,211,135,45);
-        if(q){d.color=lv_color_hex(blue);lv_draw_arc(ctx,&d,&center,211,135,(135+q)%360);}
+        d.color=lv_color_hex(0x282e3a);d.center=center;d.radius=211;d.start_angle=135;d.end_angle=405;lv_draw_arc(ctx,&d);
+        if(q){d.color=lv_color_hex(blue);d.end_angle=135+q;lv_draw_arc(ctx,&d);}
         lv_draw_line_dsc_t l;lv_draw_line_dsc_init(&l);l.width=3;l.round_start=l.round_end=true;
         for(int i=0;i<=36;i++){
             float rad=(135+7.5f*i)*0.017453293f;int len=i%3?177:170;
             float a=cosf(rad),b=sinf(rad);auto start=pt(233+184*a,233+184*b),end=pt(233+len*a,233+len*b);
-            l.color=lv_color_hex(i*270<=q*36?blue:0x515663);lv_draw_line(ctx,&l,&start,&end);
+            l.color=lv_color_hex(i*270<=q*36?blue:0x515663);l.p1=lv_point_to_precise(&start);l.p2=lv_point_to_precise(&end);lv_draw_line(ctx,&l);
         }
         float angle=(135+q)*0.017453293f;
         dot(233+203*cosf(angle),233+203*sinf(angle),11,white);
@@ -439,9 +448,9 @@ struct Paint {
             // Keep the heading fixed. Draw partial rows at both edges of the viewport.
             const auto& list=s.list;
             const auto viewport=area(list.left,list.top,list.width,list.height);
-            const auto* original=ctx->clip_area;lv_area_t clip;
-            if(!_lv_area_intersect(&clip,original,&viewport))break;
-            ctx->clip_area=&clip;
+            const auto original=ctx->_clip_area;lv_area_t clip;
+            if(!lv_area_intersect(&clip,&original,&viewport))break;
+            ctx->_clip_area=clip;
             for(int i=0;i<list.count;i++){
                 const int y=list.center(i);
                 if(y+32<clip.y1||y-33>clip.y2)continue;
@@ -459,7 +468,7 @@ struct Paint {
                 }
                 text(86,y,items[i],24,white,-1,164);text(379,y,val+"  ›",20,muted,1,160);
             }
-            ctx->clip_area=original;break;}
+            ctx->_clip_area=original;break;}
         case Brightness:case Volume:dial();break;
         case DisplayOff:case SaverDelay:
             text(233,57,items[s.detail],24,blue);
@@ -490,15 +499,15 @@ struct Paint {
     void render(){
         box(-1,0,W,H,0,0);
         if(s.guide){
-            // Use the stock swapped RGB565 pixels directly from flash, without a PSRAM copy.
+            // Use the stock guide stored in flash.
             constexpr auto& src=stopwatch_assets::go_home_guide;
             static_assert(src.format==mcui::render::PixelFormat::kRgb565Swapped && src.stride_bytes==2*src.width);
-            static lv_img_dsc_t guide{};
-            guide.header.cf=LV_IMG_CF_TRUE_COLOR;guide.header.w=src.width;guide.header.h=src.height;
-            guide.data=static_cast<const uint8_t*>(src.data);guide.data_size=src.stride_bytes*src.height;
+            static lv_image_dsc_t guide{};
+            guide.header.magic=LV_IMAGE_HEADER_MAGIC;guide.header.stride=2*src.width;guide.header.cf=LV_COLOR_FORMAT_RGB565;guide.header.w=src.width;guide.header.h=src.height;
+            guide.data=scene;guide.data_size=src.stride_bytes*src.height;
             auto r=area((466-src.width)/2,(H-src.height)/2,src.width,src.height);
-            lv_draw_img_dsc_t d;lv_draw_img_dsc_init(&d);
-            if(visible(r))lv_draw_img(ctx,&d,&r,&guide);
+            lv_draw_image_dsc_t d;lv_draw_image_dsc_init(&d);
+            if(visible(r)){d.src=&guide;lv_draw_image(ctx,&d,&r);}
             return;
         }
         if(s.screen==Screen::Saver){
@@ -560,10 +569,10 @@ struct Paint {
         case Music:{
             if(s.coverReady && !ha.localMusic){
                 constexpr int size=watchha::coverSide;
-                static lv_img_dsc_t art{};art.header.cf=LV_IMG_CF_TRUE_COLOR;art.header.w=art.header.h=size;
+                static lv_image_dsc_t art{};art.header.magic=LV_IMAGE_HEADER_MAGIC;art.header.stride=2*size;art.header.cf=LV_COLOR_FORMAT_RGB565;art.header.w=art.header.h=size;
                 art.data=scene;art.data_size=size*size*2;
                 auto r=area(233-size/2,116-size/2,size,size);
-                lv_draw_img_dsc_t d;lv_draw_img_dsc_init(&d);lv_draw_img(ctx,&d,&r,&art);
+                lv_draw_image_dsc_t d;lv_draw_image_dsc_init(&d);{d.src=&art;lv_draw_image(ctx,&d,&r);}
             }else image(home1,233,114);
             oneLine(220,ha.title[0]?ha.title:"Music",24,385);
             oneLine(252,ha.artist[0]?ha.artist:(s.paused?"Paused":"Playing"),20,365,muted);
@@ -596,9 +605,9 @@ struct Paint {
             pill(180,363,115,s.swing?"Swing on":"Swing off",s.swing,c,54);btn(318,363,ic_power,s.ac,c,30);break;}
         case Camera:{
             if(s.cameraReady){
-                static lv_img_dsc_t live{};live.header.cf=LV_IMG_CF_TRUE_COLOR;live.header.w=live.header.h=466;
+                static lv_image_dsc_t live{};live.header.magic=LV_IMAGE_HEADER_MAGIC;live.header.stride=2*466;live.header.cf=LV_COLOR_FORMAT_RGB565;live.header.w=live.header.h=466;
                 live.data=scene;live.data_size=466*466*2;
-                auto r=area(0,0,466,466);lv_draw_img_dsc_t d;lv_draw_img_dsc_init(&d);lv_draw_img(ctx,&d,&r,&live);
+                auto r=area(0,0,466,466);lv_draw_image_dsc_t d;lv_draw_image_dsc_init(&d);{d.src=&live;lv_draw_image(ctx,&d,&r);}
                 box(148,44,170,44,22,0,162);dot(172,66,6,0x77ebad);text(244,66,s.frozen?"Paused":"Camera",20);
             }else text(233,233,s.link.failed?"Camera unavailable":"Loading image…");break;}
         case Fan:{
@@ -821,7 +830,7 @@ void showSaver(uint32_t now){
         s.dialStart=now;
     }
     if(card){if(entering)dirty();return;}
-    if(!entering && now-s.lastDialRead<LV_DISP_DEF_REFR_PERIOD)return;
+    if(!entering && now-s.lastDialRead<LV_DEF_REFR_PERIOD)return;
     s.lastDialRead=now;
     uint16_t fraction;
     const auto t=GetHAL().getTimeHms(&fraction);
@@ -849,7 +858,7 @@ void showSaver(uint32_t now){
     s.dial=next;
 }
 const char* sample(uint32_t now){
-    auto& hal=GetHAL();auto key=s.keys.update();auto t=hal.getTouchPoint();
+    auto& hal=GetHAL();auto key=s.keys.update();auto t=pointer;if(hal.getTouchPoint().num>1)t.num=2;
     bool pressed=hal.btnA.isPressed()||hal.btnB.isPressed();
     if(s.guide){
         if(key==input::KeyEvent::GoHome || now-s.guideStarted>=guideDurationMs){
@@ -927,30 +936,17 @@ const char* sample(uint32_t now){
     }
     return nullptr;
 }
-void flush(lv_disp_drv_t* drv,const lv_area_t* r,lv_color_t* pixels){
-    static bool first=true,swap=false;
-    auto& hal=GetHAL();auto& lcd=hal.getDisplay();
-    if(first){swap=lcd.getSwapBytes();hal.beginDisplayFrame();lcd.setSwapBytes(false);first=false;}
-    lcd.pushImage(r->x1,r->y1,lv_area_get_width(r),lv_area_get_height(r),reinterpret_cast<const uint16_t*>(pixels));
-    if(lv_disp_flush_is_last(drv)){hal.presentDisplayFrame();lcd.setSwapBytes(swap);first=true;}
-    lv_disp_flush_ready(drv);
-}
-
 bool init(){
-    lv_init();
+
     decoder=static_cast<tinfl_decompressor*>(psram(sizeof(tinfl_decompressor)));if(!decoder)return false;
 
     scene=static_cast<uint8_t*>(psram(466*466*2));if(!scene)return false;
+    const auto &guide=stopwatch_assets::go_home_guide;
+    const auto *pixels=static_cast<const uint16_t*>(guide.data);
+    for(size_t i=0;i<guide.width*guide.height;i++)reinterpret_cast<uint16_t*>(scene)[i]=__builtin_bswap16(pixels[i]);
     // Decode small UI masks once, keep only one full-screen backdrop in PSRAM.
     for(int id=0;id<Count;id++)if(images[id].w<466 && !load(id))return false;
-    constexpr int size=W*48;
-    auto* buf=static_cast<lv_color_t*>(psram(size*sizeof(lv_color_t)));if(!buf)return false;
-    lv_disp_draw_buf_init(&drawBuffer,buf,nullptr,size);lv_disp_drv_init(&driver);
-    driver.hor_res=W;driver.ver_res=H;driver.draw_buf=&drawBuffer;driver.flush_cb=flush;
-    driver.rounder_cb=[](lv_disp_drv_t*,lv_area_t* a){a->x1&=~1;a->y1&=~1;a->x2|=1;a->y2|=1;};
-    display=lv_disp_drv_register(&driver);if(!display)return false;
-    lv_obj_clear_flag(lv_scr_act(),LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(lv_scr_act(),[](lv_event_t* e){Paint{lv_event_get_draw_ctx(e)}.render();},LV_EVENT_DRAW_MAIN,nullptr);
+    lv_obj_add_event_cb(surface,[](lv_event_t* e){Paint{lv_event_get_layer(e)}.render();},LV_EVENT_DRAW_MAIN,nullptr);
     auto& hal=GetHAL();s.level=hal.getBackLightBrightness();s.volume=hal.getSpeakerVolume(true);
     s.timeout=stopwatch::screen_off.load();
     s.saverDelay=stopwatch::screensaver.load();
@@ -960,23 +956,59 @@ bool init(){
 void readClock(){auto t=GetHAL().getTimeHms();int n=int(t.hour)*60+t.minute;
     if(n!=s.shownMinute){s.shownMinute=n;if(s.menu&&!s.editing)dirty(169,13,128,49);}}
 } // namespace
+void attach(lv_obj_t *page){surface=page;}
+bool owns_panel(){return active && s.screen!=Screen::Off;}
+void sync_menu(lv_obj_t *label, lv_obj_t *dot, lv_obj_t *clock, lv_obj_t *progress){
+    static int last=-1,online=-1;
+    if(!label || !dot || !clock || !progress)return;
+    static int minute=-1;
+    const bool show=s.menu && !s.editing && !s.guide && s.screen==Screen::Active;
+    if(!show){
+        if(last>=0){lv_obj_set_hidden(label,true);lv_obj_set_hidden(dot,true);lv_obj_set_hidden(clock,true);lv_obj_set_hidden(progress,true);last=online=minute=-1;}
+        return;
+    }
+    if(last!=s.app){
+        if(last<0){lv_obj_set_style_text_font(label,font(36),0);lv_obj_set_hidden(label,false);lv_obj_set_hidden(dot,false);}
+        if(last<0){
+            lv_obj_set_style_text_font(clock,font(24),0);
+            lv_obj_set_hidden(clock,false);
+            lv_obj_set_hidden(progress,false);
+        }
+        for(int i=0;i<9;++i){
+            if(last>=0 && i!=last && i!=s.app)continue;
+            auto page=lv_obj_get_child(progress,i);
+            if(!page)continue;
+            lv_obj_set_width(page,i==s.app?18:6);
+            lv_obj_set_style_bg_color(page,lv_color_hex(watch_config::progress_colors[i==s.app]),0);
+        }
+        lv_label_set_text_static(label,names[s.app]);last=s.app;
+    }
+    if(minute!=s.shownMinute){
+        minute=s.shownMinute;
+        const auto value=timeText(minute/60,minute%60);
+        lv_label_set_text(clock,value.c_str());
+    }
+    int state=configured(s.app);
+    if(online!=state){lv_obj_set_style_bg_color(dot,lv_color_hex(watch_config::status_colors[state]),0);online=state;}
+}
 void resume(){
-    const bool firstOpen=!display;
+    const bool firstOpen=!initialized;
     if(firstOpen && !init()){
         ESP_LOGE("Dashboard","LVGL or PSRAM allocation failed");
         GetHAL().getDisplay().drawString("UI memory error",145,210);GetHAL().getDisplay().display();
 
         return;
     }
+    initialized=active=true;
     watchha::page(255);touch={false,true};s.screen=Screen::Active;s.menu=true;s.detail=-1;
     s.guide=firstOpen;
-    s.lastInput=s.lastTick=s.lastMotion=GetHAL().millis();readClock();restore();dirty();lv_refr_now(display);
+    s.lastInput=s.lastTick=s.lastMotion=GetHAL().millis();readClock();restore();dirty();
     if(s.guide)s.guideStarted=GetHAL().millis();
 }
-void suspend(){if(s.pairing)endPairing();watchha::page(255);if(display){touch={};restore();GetHAL().getDisplay().waitDisplay();}}
+void suspend(){active=false;if(s.pairing)endPairing();watchha::page(255);if(initialized){touch={};restore();GetHAL().getDisplay().waitDisplay();}}
 const char* update(){
-    auto& hal=GetHAL();if(!display)return nullptr;
-    uint32_t now=hal.millis();lv_tick_inc(now-s.lastTick);s.lastTick=now;
+    auto& hal=GetHAL();if(!active)return nullptr;
+    uint32_t now=hal.millis();s.lastTick=now;
     if(hal.takeFrameInvalidation())returnToPage(now);
     const int off = stopwatch::screen_off.load(), saver = stopwatch::screensaver.load();
     if (s.timeout != off || s.saverDelay != saver) {
@@ -1013,7 +1045,7 @@ const char* update(){
         watchha::page(255);hal.setBackLightBrightness(0);return nullptr;
     }
     if(!s.guide && (s.screen==Screen::Saver||idle>=saverMs[s.saverDelay])){
-        if(hal.getBackLightBrightness()>0){showSaver(now);lv_timer_handler();}
+        if(hal.getBackLightBrightness()>0){showSaver(now);}
         return nullptr;
     }
     // New frames are independent of the slow settings/HA poll. Only pull while
@@ -1037,6 +1069,9 @@ const char* update(){
         s.phase=(s.phase+std::min<uint32_t>(now-s.lastMotion,100)*3600/period[s.speed])%3600;
         s.lastMotion=now;dirty(0,48,466,240);
     }
-    lv_timer_handler();return nullptr;
+    return nullptr;
 }
 } // namespace dashboard
+
+void stopwatch::touch(int x,int y){dashboard::setPointer(x,y);}
+void stopwatch::release(){dashboard::releasePointer();}

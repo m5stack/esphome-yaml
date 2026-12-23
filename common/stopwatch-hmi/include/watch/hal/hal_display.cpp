@@ -109,9 +109,9 @@ public:
             auto cfg         = _panel_instance.config();
             cfg.pin_rst      = cfg_pin_rst;
             cfg.pin_cs       = cfg_pin_cs;
-            cfg.panel_width  = 468;
-            cfg.panel_height = 466;
-            cfg.offset_x     = 6;
+            cfg.panel_width  = watch_config::display_width;
+            cfg.panel_height = watch_config::display_height;
+            cfg.offset_x     = watch_config::display_offset_x;
             cfg.offset_y     = 0;
 
             cfg.readable = false;

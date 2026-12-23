@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <stopwatch_board.h>
 #include "hal.h"
 #include <mooncake_log.h>
 #include <bmi270_bmm150.h>
@@ -19,7 +20,7 @@ void Hal::imu_init()
     mclog::tagInfo(_tag, "init");
 
     bmi270_bmm150_config_t sensor_conf = {
-        .i2c_addr        = BMI2_I2C_PRIM_ADDR,
+        .i2c_addr        = watch_config::imu_address,
         .config_file_ptr = NULL,
         // .mode            = BOSCH_ACCEL_AND_MAGN,
         .mode = BOSCH_ACCELEROMETER_ONLY,

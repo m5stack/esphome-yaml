@@ -1,0 +1,11 @@
+# M5Stack StopWatch configuration: board/outputs.yaml
+
+# The ES8311 gate switches the amplifier together with the M5IOE1 output.
+output:
+  - platform: gpio
+    id: watch_pa
+    pin: GPIO14
+
+stopwatch_hw:
+  i2c_id: watch_bus
+  expander_addresses: [0x4F, 0x6F]

@@ -1,7 +1,7 @@
 # M5Stack StopWatch configuration: theme/fonts.yaml
 
-# Build 4-bit glyphs for both the Mooncake and LVGL 8 renderers.
-watch_mic:
+# Build 4-bit glyphs for both the Mooncake and LVGL 9 renderers.
+stopwatch_hw:
   ui_font: "gfonts://Roboto@500"
   fallback_font: "gfonts://Noto Sans SC@500"
   chinese_glyphs: true

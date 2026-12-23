@@ -1,0 +1,4 @@
+# M5Stack StopWatch configuration: board/imu.yaml
+
+stopwatch_hw:
+  imu_address: 0x68

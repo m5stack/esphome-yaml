@@ -19,6 +19,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <mutex>
+#include <span>
 
 static const std::string_view _tag = "HAL-Audio";
 
@@ -126,11 +127,24 @@ public:
         return esp_codec_dev_write(_codec_dev, samples, count * sizeof(int16_t)) == ESP_OK ? 1 : -1;
     }
 
+    // Flash has static lifetime. Only one 1 KiB writable chunk is sent to the codec.
+    void playFlash(const int16_t *samples, size_t count)
+    {
+        if (!_task_handle || !samples || !count) return;
+        std::lock_guard lock(_mutex);
+        _audio_data.clear();
+        _flash = {samples, count};
+        _is_playing = true;
+        xTaskNotifyGive(_task_handle);
+    }
+
     void play(std::vector<int16_t>& data, bool async)
     {
         if (async) {
             std::lock_guard lock(_mutex);
             // Support interruption: overwrite data and notify task
+            if (!_task_handle) return;
+            _flash = {};
             _audio_data = data;
             _is_playing = true;
             xTaskNotifyGive(_task_handle);
@@ -174,7 +188,8 @@ private:
     void _task_entry()
     {
         mclog::tagInfo(_tag, "start audio play task");
-        std::vector<int16_t> current_data;
+        std::vector<int16_t> owned;
+        std::span<const int16_t> current_data;
 
         while (1) {
             // Also retire the PA after the last music, TTS, alarm or key-tone buffer.
@@ -188,12 +203,18 @@ private:
                 // Fetch data safely
                 {
                     std::lock_guard<std::mutex> lock(_mutex);
-                    if (_audio_data.empty()) {
+                    if (_audio_data.empty() && _flash.empty()) {
                         _is_playing = false;
                         break;
                     }
-                    current_data = _audio_data;
-                    _audio_data.clear();
+                    if (!_flash.empty()) {
+                        current_data = _flash;
+                        _flash = {};
+                    } else {
+                        owned.swap(_audio_data);
+                        _audio_data.clear();
+                        current_data = owned;
+                    }
                     _is_playing = true;
                 }
 
@@ -220,7 +241,8 @@ private:
                     size_t remain        = total_samples - offset;
                     size_t write_samples = (remain > CHUNK_SAMPLES) ? CHUNK_SAMPLES : remain;
 
-                    esp_codec_dev_write(_codec_dev, (void*)&current_data[offset], write_samples * sizeof(int16_t));
+                    std::copy_n(current_data.data() + offset, write_samples, _chunk);
+                    esp_codec_dev_write(_codec_dev, _chunk, write_samples * sizeof(int16_t));
                     offset += write_samples;
                 }
 
@@ -449,6 +471,8 @@ private:
     std::atomic<int> _volume{80};
     float _gain = -1.0f;
     watchaudio::PowerGate _gate;
+    std::span<const int16_t> _flash;
+    int16_t _chunk[512];
     std::vector<int16_t> _audio_data;
     std::vector<int16_t> _silence_buffer;
     std::array<int16_t, spectrum_hop_size> _spectrum_pcm_hop                       = {};
@@ -539,7 +563,5 @@ void Hal::playBootSfx()
 
     const auto* samples     = reinterpret_cast<const int16_t*>(_boot_sfx_start);
     const std::size_t count = byte_count / sizeof(int16_t);
-    std::vector<int16_t> pcm(samples, samples + count);
-
-    audioPlay(pcm, true);
+    _audio_codec.playFlash(samples, count);
 }

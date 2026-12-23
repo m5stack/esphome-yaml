@@ -34,11 +34,6 @@
     "6a9caa81d7e653146f651a50481825bb29219621",
     "87a8cb7730dc73fa8106a1efa97672bba25b9265660c3380038345dd320c1a2b"
   ],
-  "lvgl": [
-    "lvgl/lvgl",
-    "v8.4.0",
-    "28ff0b5b1e544f83b670533cd9bdf193df5c2260687af8a8ca48b737c937ca9f"
-  ],
   "BMI270_SensorAPI": [
     "boschsensortec/BMI270_SensorAPI",
     "41129fcfe39c583ee5462d79195741945d51c1fe",

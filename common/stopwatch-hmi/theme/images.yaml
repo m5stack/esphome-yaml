@@ -1,5 +1,5 @@
 # M5Stack StopWatch configuration: theme/images.yaml
 
 # One atlas for LVGL and the factory alarm and stopwatch applications.
-watch_mic:
+stopwatch_hw:
   image_url: ${stopwatch_image_base_url}/dashboard.png

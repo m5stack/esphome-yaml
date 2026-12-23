@@ -25,8 +25,6 @@ def unpack(archive, dest):
     with zipfile.ZipFile(archive) as z:
         for item in z.infolist():
             rel = item.filename.partition('/')[2]
-            if dest.name == 'lvgl' and rel.startswith('Kconfig'):
-                continue  # Use the factory compile definitions, not LVGL Kconfig defaults.
             if item.is_dir() or not rel.startswith(('src/','include/','third_party/','backends/',
                         'bmi','bmm','cmake/','CMakeLists.txt','Kconfig','lvgl.h','lv_conf_template.h','env_support/')):
                 continue
@@ -62,7 +60,7 @@ def register():
         if count != 4:
             raise ValueError('Unexpected Mooncake fmt header: check make_arg overloads')
         fmt_base.write_text(fmt_text, encoding='utf8')
-        # The factory HAL creates the single shared I2C bus before display init.
+        # Use the single bus initialized by ESPHome.
         for name in ('M5IOE1','M5PM1'):
             header = sdk/name/'src'/f'{name}_i2c_compat.h'
             text = header.read_text('utf8')
@@ -75,13 +73,6 @@ def register():
             file.write('\nidf_component_optional_requires(PUBLIC M5GFX)\n')
         bmi = sdk/'BMI270_BMM150_Sensor/CMakeLists.txt'
         bmi.write_text(bmi.read_text().replace('        i2c_bus','        espressif__i2c_bus'))
-        (sdk/'lvgl/CMakeLists.txt').write_text('''file(GLOB_RECURSE LV_SRC "${CMAKE_CURRENT_LIST_DIR}/src/*.c")
-idf_component_register(SRCS ${LV_SRC} INCLUDE_DIRS ".")
-target_compile_definitions(${COMPONENT_LIB} PUBLIC LV_CONF_SKIP=1 LV_COLOR_DEPTH=16 LV_COLOR_16_SWAP=1
-    LV_DISP_DEF_REFR_PERIOD=12 LV_MEM_CUSTOM=1 LV_USE_THEME_DEFAULT=0 LV_USE_THEME_BASIC=0
-    LV_USE_THEME_MONO=0 LV_USE_LOG=0 LV_IMG_CACHE_DEF_SIZE=0 LV_USE_PERF_MONITOR=0)
-target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
-''')
         (sdk/'.complete').touch()
 
     for name in specs:

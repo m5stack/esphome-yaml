@@ -1,0 +1,86 @@
+# M5Stack StopWatch configuration: ui/layout.yaml
+
+lvgl:
+  id: watch_lvgl
+  displays: [watch_display]
+  touchscreens: [watch_touch]
+  buffer_size: 12.5%
+  draw_rounding: 2
+  byte_order: little_endian
+  refresh_interval: 12ms
+  resume_on_input: false
+  pages:
+    - id: watch_surface
+      bg_color: 0x000000
+      scrollable: false
+      widgets:
+        - label:
+            id: menu_clock
+            align: TOP_MID
+            y: 20
+            text: ""
+            text_color: 0xF5F9FF
+            hidden: true
+        - obj:
+            id: menu_progress
+            align: CENTER
+            y: 194
+            width: 140
+            height: 8
+            bg_opa: TRANSP
+            border_width: 0
+            pad_all: 0
+
+            scrollable: false
+            hidden: true
+            layout:
+              type: FLEX
+              pad_column: 7
+              flex_flow: ROW
+              flex_align_main: CENTER
+              flex_align_cross: CENTER
+            widgets:
+              - obj: &page_dot
+                  width: 6
+                  height: 6
+                  radius: 3
+                  bg_color: 0x393F49
+                  border_width: 0
+                  scrollable: false
+              - obj: *page_dot
+              - obj: *page_dot
+              - obj: *page_dot
+              - obj: *page_dot
+              - obj: *page_dot
+              - obj: *page_dot
+              - obj: *page_dot
+              - obj: *page_dot
+        - obj:
+            id: connection_dot
+            align: CENTER
+            y: 106
+            width: 18
+            height: 18
+            radius: 9
+            border_width: 0
+            bg_opa: COVER
+            bg_color: 0xFF626C
+            hidden: true
+            scrollable: false
+        - label:
+            id: menu_label
+            align: CENTER
+            y: 153
+            text: ""
+            text_color: 0xF5F9FF
+            hidden: true
+
+stopwatch_hw:
+  guide_duration: 5s
+  menu_labels: [HA Bot, Music, Settings, Light, AC, Camera, Fan, Alarm, Stopwatch]
+  settings_labels: [Brightness, Screen off, Screensaver, Buttons, Wi-Fi, Volume]
+  mode_labels: [Cool, Heat, Dry, Auto]
+  mode_colors: [0x7CCAFF, 0xFFAC78, 0x6FE2DB, 0xBCADFF]
+  progress_colors: [0x393F49, 0x91DBB5]
+  status_colors: [0xFF626C, 0x54E3A1]
+  accent_colors: [0x77E5FF, 0xFF9DB6, 0xADC1FF, 0xFFD17B, 0x7CCAFF, 0x9BE4B8, 0x68EBCC]

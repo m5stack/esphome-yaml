@@ -3,9 +3,13 @@
 #include <atomic>
 #include <cstdint>
 
+#include "esphome/components/lvgl/lvgl_esphome.h"
 namespace stopwatch {
-void start_ui();
-// The display task alone persists settings, including changes from HA.
+void start_ui(lv_obj_t *surface);
+void tick(esphome::lvgl::LvglComponent *lvgl, lv_obj_t *label, lv_obj_t *dot, lv_obj_t *clock, lv_obj_t *progress);
+void touch(int x, int y);
+void release();
+// The UI loop alone persists settings, including changes from HA.
 inline std::atomic<int> screen_off{3};
 inline std::atomic<int> screensaver{0};
 
@@ -14,12 +18,3 @@ inline void set_delay(Select *select, const Value &value, std::atomic<int> &targ
     if (auto index = select->index_of(value.c_str())) target.store(*index);
 }
 }  // namespace stopwatch
-
-namespace watch_config {
-inline constexpr uint32_t camera_frame_interval = 33;
-inline constexpr uint32_t camera_stale_timeout = 7000;
-inline constexpr uint32_t guide_duration = 5000;
-inline constexpr const char *labels[] = {
-    "HA Bot", "Music", "Settings", "Light", "AC", "Camera", "Fan", "Alarm", "Stopwatch"
-};
-}  // namespace watch_config

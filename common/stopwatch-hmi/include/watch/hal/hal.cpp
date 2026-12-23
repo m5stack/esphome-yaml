@@ -21,17 +21,20 @@ Hal& GetHAL()
     return *_hal_instance.get();
 }
 
-void Hal::init()
+bool Hal::init(int port)
 {
     mclog::tagInfo(_tag, "init");
 
     // ESPHome initializes NVS before running boot automations.
-    i2c_init();
+    if (!i2c_init(port)) return false;
     pmic_init();
     ioe_init();
     delay(50);
-    display_init();
-    touchpad_init();
+    return true;
+}
+
+void Hal::start_services()
+{
     audio_init();
     imu_init();
     rtc_init();
@@ -96,57 +99,18 @@ void Hal::factoryReset()
 /* -------------------------------------------------------------------------- */
 #include <i2c_bus.h>
 
-#define I2C_SCL_PIN static_cast<gpio_num_t>(watch_config::i2c_scl)
-#define I2C_SDA_PIN static_cast<gpio_num_t>(watch_config::i2c_sda)
-
-void Hal::i2c_init()
+bool Hal::i2c_init(int port)
 {
-    mclog::tagInfo(_tag, "i2c init");
-
-    i2c_config_t conf = {
-        .mode          = I2C_MODE_MASTER,
-        .sda_io_num    = I2C_SDA_PIN,
-        .scl_io_num    = I2C_SCL_PIN,
-        .sda_pullup_en = true,
-        .scl_pullup_en = true,
-        .master =
-            {
-                .clk_speed = watch_config::i2c_frequency,
-            },
-        .clk_flags = 0,
-    };
-    _i2c_bus = i2c_bus_create(I2C_NUM_0, &conf);
-
-    i2c_detect();
-}
-
-void Hal::i2c_detect()
-{
-    uint8_t address;
-    uint8_t buf[128];
-    uint8_t count = i2c_bus_scan(_i2c_bus, buf, 128);
-
-    printf("     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f\r\n");
-    for (int i = 0; i < 128; i += 16) {
-        printf("%02x: ", i);
-        for (int j = 0; j < 16; j++) {
-            fflush(stdout);
-            address    = i + j;
-            bool found = false;
-            for (int k = 0; k < count; k++) {
-                if (buf[k] == address) {
-                    found = true;
-                    break;
-                }
-            }
-            if (found) {
-                printf("%02x ", address);
-            } else {
-                printf("-- ");
-            }
-        }
-        printf("\r\n");
-    }
+    // The IDF i2c_bus v2 adapter reuses this port; never start a second master.
+    i2c_master_bus_handle_t bus = nullptr;
+    if (i2c_master_get_bus_handle(port, &bus) != ESP_OK || !bus) return false;
+    i2c_config_t conf{};
+    conf.mode = I2C_MODE_MASTER;
+    conf.sda_io_num = static_cast<gpio_num_t>(watch_config::i2c_sda);
+    conf.scl_io_num = static_cast<gpio_num_t>(watch_config::i2c_scl);
+    conf.master.clk_speed = watch_config::i2c_frequency;
+    _i2c_bus = i2c_bus_create(static_cast<i2c_port_t>(port), &conf);
+    return _i2c_bus && i2c_bus_get_internal_bus_handle(_i2c_bus) == bus;
 }
 
 /* -------------------------------------------------------------------------- */
