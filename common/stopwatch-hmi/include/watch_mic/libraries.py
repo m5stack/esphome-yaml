@@ -55,6 +55,13 @@ def register():
             if name.endswith('_SensorAPI'):
                 dest = sdk/'BMI270_BMM150_Sensor/src'/name
             unpack(file,dest)
+        # Some SDK headers define PACKED before Mooncake includes fmt. Rename
+        # only the two private template parameters; keep the SDK macro intact.
+        fmt_base = sdk / 'mooncake_log/src/fmt/base.h'
+        fmt_text, count = re.subn(r'\bPACKED\b', 'WatchFmtPacked', fmt_base.read_text('utf8'))
+        if count != 4:
+            raise ValueError('Unexpected Mooncake fmt header: check make_arg overloads')
+        fmt_base.write_text(fmt_text, encoding='utf8')
         # The factory HAL creates the single shared I2C bus before display init.
         for name in ('M5IOE1','M5PM1'):
             header = sdk/name/'src'/f'{name}_i2c_compat.h'
