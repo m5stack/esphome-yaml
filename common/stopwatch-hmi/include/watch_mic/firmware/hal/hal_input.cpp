@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
-#include <watch_config.h>
+#include <stopwatch_board.h>
 #include "hal.h"
 #include <algorithm>
 #include <freertos/task.h>
@@ -20,8 +20,8 @@ constexpr uint32_t InputPollIntervalMs = watch_config::touch_sample_interval;
 void Hal::input_sampler_init()
 {
     const auto entry              = [](void* context) { static_cast<Hal*>(context)->input_sampler_loop(); };
-    const auto caller_core        = xPortGetCoreID();
-    const BaseType_t sampler_core = configNUMBER_OF_CORES == 2 ? 1 - caller_core : tskNO_AFFINITY;
+    // UI runs on core 0, independent of the task that initialized the HAL.
+    const BaseType_t sampler_core = configNUMBER_OF_CORES == 2 ? 1 : tskNO_AFFINITY;
     if (xTaskCreatePinnedToCore(entry, "input_sampler", 4096, this, 2, nullptr, sampler_core) != pdPASS) {
         _input_fallback.store(true, std::memory_order_release);
         mclog::tagError("HAL-Input", "sampler start failed, using synchronous input");

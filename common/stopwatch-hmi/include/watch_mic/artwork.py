@@ -7,9 +7,22 @@ import zlib
 
 from PIL import Image
 from esphome import external_files
+import esphome.config_validation as cv
 from esphome.components.font import FONT_CACHE
 
 ROOT = Path(__file__).parent
+
+FONT_NAMES = ('ArcClockFont', 'LauncherTitleFont', 'StopwatchButtonFont', 'StopwatchElapsedFont', 'UiCommissioner108', 'UiMontserrat16', 'UiMontserrat24', 'UiMontserrat28', 'UiMontserrat36', 'g20', 'g24', 'g36', 'g43', 'g59')
+
+
+def font_spec(name):
+    spec = {cv.Required('size'): cv.int_range(min=1, max=120), cv.Required('glyphs'): cv.string_strict}
+    if not name.startswith('g'):
+        spec.update({cv.Required(k): cv.int_range(min=1, max=128) for k in ('height', 'ascender')})
+    return cv.Schema(spec)
+
+
+FONT_SCHEMA = cv.Schema({cv.Required(k): font_spec(k) for k in FONT_NAMES})
 
 
 def stock_header(name, mode, image):

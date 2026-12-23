@@ -4,23 +4,37 @@ esphome:
   name: m5-stopwatch
   friendly_name: M5Stack StopWatch
   name_add_mac_suffix: true
+  includes: [../include/stopwatch_board.h, ../include/stopwatch_network.h, ../include/stopwatch_ui.h]
+  on_boot:
+    - priority: 1000
+      then:
+        - lambda: stopwatch::init_board();
+    - priority: 300
+      then:
+        - lambda: id(watch_wifi).set_enable_on_boot(stopwatch::wifi_enabled());
+    - priority: -100
+      then:
+        - lambda: |-
+            watchha::bind(id(target_light), id(target_fan), id(target_climate),
+                          id(target_media_player), id(target_camera), id(target_watch_speaker));
+        - lambda: stopwatch::sync_wifi(*id(watch_wifi));
+        - lambda: stopwatch::start_ui();
 
 esp32:
   board: esp32-s3-devkitc-1
   flash_size: 16MB
+  partitions: partitions.csv
   framework:
     type: esp-idf
     version: 5.5.6
     advanced:
-      # The factory provisioning AP needs a DHCP server without ESPHome wifi:.
-      enable_lwip_dhcp_server: true
+      loop_task_stack_size: 12288
     sdkconfig_options:
-      CONFIG_ESP_MAIN_TASK_STACK_SIZE: "10240"
       CONFIG_FATFS_LFN_HEAP: "y"
       CONFIG_FREERTOS_HZ: "1000"
       CONFIG_MCUI_RENDER_VECTOR: "y"
       CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES: "2"
-      CONFIG_LWIP_MAX_SOCKETS: "16"
+      CONFIG_LWIP_MAX_SOCKETS: "19"
 
 psram:
   mode: octal

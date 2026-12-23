@@ -15,10 +15,6 @@
 #include <mutex>
 
 namespace watchha {
-std::string stationIP() {
-    auto w = GetHAL().getWifiStatus();
-    return w.connected && w.ipAddress != "0.0.0.0" ? w.ipAddress : "";
-}
 bool captureMic(std::vector<int16_t> &samples) {
     GetHAL().audioRecord(samples, 20);
     return samples.size() == 882;

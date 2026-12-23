@@ -88,7 +88,7 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
         if not name.endswith('_SensorAPI'):
             esp32.add_idf_component(name=name,path=(sdk/name).as_posix())
     for name,version in {'espressif/esp_codec_dev':'1.5.4','espressif/i2c_bus':'1.5.0',
-                         'espressif/esp-dsp':'1.8.0','78/esp-wifi-connect':'3.1.3',
+                         'espressif/esp-dsp':'1.8.0',
                          'esphome/micro-flac':'0.3.1','bblanchon/arduinojson':'7.4.2',
                          'espressif/esp_websocket_client':'1.6.1'}.items():
         esp32.add_idf_component(name=name,ref=version)

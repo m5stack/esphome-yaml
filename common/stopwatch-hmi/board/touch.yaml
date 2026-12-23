@@ -1,8 +1,0 @@
-# M5Stack StopWatch configuration: board/touch.yaml
-
-# Detect CST820 or CST9217 at startup. Only CST9217 uses the IRQ line.
-watch_mic:
-  touch:
-    interrupt_pin: GPIO13
-    sample_interval: 8ms
-    max_age: 50ms

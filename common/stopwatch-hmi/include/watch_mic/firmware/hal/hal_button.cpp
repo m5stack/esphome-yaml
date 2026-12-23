@@ -3,40 +3,23 @@
  *
  * SPDX-License-Identifier: MIT
  */
-#include <watch_config.h>
+#include <stopwatch_board.h>
 #include "hal.h"
 #include "utils/settings/settings.h"
 #include <apps/common/audio/audio.h>
 #include <mooncake_log.h>
-#include <driver/gpio.h>
-#include <memory>
 
 static const std::string_view _tag = "HAL-BTN";
 
-// USER BUTTON
-#define USER_BUTTONA_PIN static_cast<gpio_num_t>(watch_config::buttons_button_a)
-#define USER_BUTTONB_PIN static_cast<gpio_num_t>(watch_config::buttons_button_b)
-
 void Hal::button_init()
 {
-    mclog::tagInfo(_tag, "init");
-
-    gpio_reset_pin(USER_BUTTONA_PIN);
-    gpio_set_direction(USER_BUTTONA_PIN, GPIO_MODE_INPUT);
-    gpio_set_pull_mode(USER_BUTTONA_PIN, GPIO_PULLUP_ONLY);
-
-    gpio_reset_pin(USER_BUTTONB_PIN);
-    gpio_set_direction(USER_BUTTONB_PIN, GPIO_MODE_INPUT);
-    gpio_set_pull_mode(USER_BUTTONB_PIN, GPIO_PULLUP_ONLY);
-
-    // Load config from settings
     getButtonConfig(true);
 }
 
 void Hal::updateButtonStates()
 {
-    btnA.setRawState(millis(), !gpio_get_level(USER_BUTTONA_PIN));
-    btnB.setRawState(millis(), !gpio_get_level(USER_BUTTONB_PIN));
+    btnA.setRawState(millis(), stopwatch::button_a.load());
+    btnB.setRawState(millis(), stopwatch::button_b.load());
     // btnPwr.setRawState(millis(), pmic_get_pwr_btn_state());
 
     auto& config = getButtonConfig();

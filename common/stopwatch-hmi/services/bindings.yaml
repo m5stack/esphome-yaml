@@ -1,13 +1,5 @@
 # M5Stack StopWatch configuration: services/bindings.yaml
 
-esphome:
-  on_boot:
-    priority: -100
-    then:
-      - lambda: |-
-          watchha::bind(id(target_light), id(target_fan), id(target_climate),
-                        id(target_media_player), id(target_camera), id(target_watch_speaker));
-
 text:
   - platform: template
     id: target_light

@@ -226,7 +226,6 @@ public:
     using WifiMode   = stopwatch::WifiMode;
     using WifiStatus = stopwatch::WifiStatus;
     void setWifiEnabled(bool enabled, bool saveToSettings = true);
-    bool isWifiEnabled(bool loadFromSettings = false);
     WifiStatus getWifiStatus();
 
     /* ---------------------------------- Badge --------------------------------- */
@@ -279,9 +278,6 @@ private:
     void button_init();
     void fs_init();
     void wifi_init();
-    void wifi_tick();
-    void wifi_enter_badge_ap();
-    void wifi_exit_badge_ap();
 };
 
 Hal& GetHAL();

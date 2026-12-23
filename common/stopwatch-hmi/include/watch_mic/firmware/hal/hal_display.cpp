@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
-#include <watch_config.h>
+#include <stopwatch_board.h>
 #include "hal.h"
 #include "mooncake_display.h"
 #include <m5gfx_backend.h>

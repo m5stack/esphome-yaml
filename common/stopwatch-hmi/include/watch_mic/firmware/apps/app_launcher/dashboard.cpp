@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The device and the host smoke test share this LVGL renderer and gesture state machine.
-#include <watch_config.h>
+#include <stopwatch_ui.h>
 #include "dashboard.h"
 #include "watch_ha.h"
 #include <lvgl.h>
@@ -44,7 +44,6 @@ constexpr unsigned focusGreen=0x54e395;
 constexpr const char* times[]={"15 s","30 s","1 min","Always on"};
 constexpr const char* saverTimes[]={"30 s","1 min","30 min","60 min"};
 constexpr uint32_t timeoutMs[]={15000,30000,60000,0};
-constexpr int defaultTimeout=watch_config::screen_off;
 constexpr uint32_t saverMs[]={30000,60000,1800000,3600000};
 enum Setting { Brightness,DisplayOff,SaverDelay,Feedback,Wifi,Volume };
 constexpr const char* items[]={"Brightness","Screen off","Screensaver","Buttons","Wi-Fi","Volume"};
@@ -71,7 +70,7 @@ struct Dial {
     int look=0,left=eyeOpen,right=eyeOpen;
 };
 struct State {
-    int app=0,detail=-1,draft=0,level=80,volume=80,timeout=defaultTimeout;
+    int app=0,detail=-1,draft=0,level=80,volume=80,timeout=3;
     SettingsList list;
     bool guide=false;
     uint32_t guideStarted=0;
@@ -381,7 +380,7 @@ struct Paint {
             text(233,318,"2. Open in your browser",20,muted);
             text(233,356,s.wifi.apUrl,24);
         }else{
-            text(233,247,s.wifi.mode==Hal::WifiMode::Error?"Restart Wi-Fi in Settings":"Looking for saved Wi-Fi…");
+            text(233,247,s.wifi.mode==Hal::WifiMode::Error?"Restart watch for setup":"Looking for saved Wi-Fi…");
             text(233,302,"Settings › Wi-Fi",20,muted);
         }
     }
@@ -482,6 +481,7 @@ struct Paint {
             if(net.size()>24||net.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_- .")!=std::string::npos) net=ap?"M5StopWatch":"Wi-Fi";
             text(233,268,net,20);if(ap)text(233,319,s.wifi.apUrl,20,muted);
             else if(s.wifi.connected)text(233,316,endpoint(),24,0x78eab5);
+            if(s.wifi.mode==Hal::WifiMode::Error) text(233,319,"Restart watch for setup",20,muted);
             if(ap) text(233,374,"Open this URL in a browser",20,blue);
             else if(s.wifi.connected)pill(233,377,196,s.link.online?"HA connected":"ESPHome",true,blue);
             break;}
@@ -715,9 +715,9 @@ const char* tap(int x,int y,uint32_t now){
                 s.focus=row==DisplayOff?s.timeout:row==SaverDelay?s.saverDelay:0;
             }
         }else if(s.detail==SaverDelay && i>=0){
-            s.saverDelay=i;Settings("system",true).SetInt("ui_saver",i);s.detail=-1;
+            stopwatch::screensaver.store(i);s.detail=-1;
         }else if(s.detail==DisplayOff && i>=0){
-            s.timeout=i;Settings("system",true).SetInt("ui_timeout",i);s.detail=-1;
+            stopwatch::screen_off.store(i);s.detail=-1;
         }else if(s.detail==Feedback){
             auto b=hal.getButtonConfig();
             if(x>=60&&x<=406&&(abs(y-151)<=42||abs(y-255)<=42)){
@@ -952,8 +952,8 @@ bool init(){
     lv_obj_clear_flag(lv_scr_act(),LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(lv_scr_act(),[](lv_event_t* e){Paint{lv_event_get_draw_ctx(e)}.render();},LV_EVENT_DRAW_MAIN,nullptr);
     auto& hal=GetHAL();s.level=hal.getBackLightBrightness();s.volume=hal.getSpeakerVolume(true);
-    s.timeout=std::clamp(int(Settings("system").GetInt("ui_timeout",defaultTimeout)),0,3);
-    s.saverDelay=std::clamp(int(Settings("system").GetInt("ui_saver",watch_config::screensaver)),0,3);
+    s.timeout=stopwatch::screen_off.load();
+    s.saverDelay=stopwatch::screensaver.load();
     s.pairedBefore=Settings("native_ha").GetInt("bound",-1)>=0;
     hal.playBootSfx();return true;
 }
@@ -978,6 +978,15 @@ const char* update(){
     auto& hal=GetHAL();if(!display)return nullptr;
     uint32_t now=hal.millis();lv_tick_inc(now-s.lastTick);s.lastTick=now;
     if(hal.takeFrameInvalidation())returnToPage(now);
+    const int off = stopwatch::screen_off.load(), saver = stopwatch::screensaver.load();
+    if (s.timeout != off || s.saverDelay != saver) {
+        Settings settings("system", true);
+        if (s.timeout != off) settings.SetInt("ui_timeout", off);
+        if (s.saverDelay != saver) settings.SetInt("ui_saver", saver);
+        s.timeout = off;
+        s.saverDelay = saver;
+        dirty();
+    }
     if(now-s.lastPoll>=(!s.menu&&s.app==Assist&&s.link.busy?80u:300u)){
         s.lastPoll=now;auto w=hal.getWifiStatus();watchha::network(w.connected);
         const bool changed=w!=s.wifi,wasOnline=s.link.online;

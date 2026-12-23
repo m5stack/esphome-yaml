@@ -8,8 +8,8 @@ from esphome.components import esp32
 def prepare(src, root):
     package = Path(esphome.__file__).parent
     parts = src / 'esphome/components'
-    for name in ('voice_assistant/voice_assistant.cpp', 'voice_assistant/voice_assistant.h',
-                 'network/util.h', 'network/util.cpp', 'mdns/mdns_component.cpp', 'esp32/core.cpp'):
+    sources = ('voice_assistant/voice_assistant.cpp', 'voice_assistant/voice_assistant.h')
+    for name in sources:
         file = parts / name
         file.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(package / 'components' / name, file)
@@ -117,19 +117,10 @@ void VoiceAssistant::request_start(bool continuous, bool silence_detection) {"""
   }
   switch (msg.event_type) {
     case api::enums::VOICE_ASSISTANT_RUN_START:""")
-    # The factory HAL owns provisioning and STA. Do not create a second Wi-Fi driver.
-    edit(parts/'network/util.h','namespace esphome::network {','namespace esphome::network {\nbool watch_sta_connected();')
-    edit(parts/'network/util.h','  return false;\n  // NOLINTEND','  return watch_sta_connected();\n  // NOLINTEND')
-    edit(parts/'network/util.cpp','IPAddresses get_ip_addresses() {','IPAddresses watch_sta_addresses();\nIPAddresses get_ip_addresses() {\n  return watch_sta_addresses();')
-    edit(parts/'mdns/mdns_component.cpp','#if defined(USE_WIFI) || defined(USE_ETHERNET) || defined(USE_OPENTHREAD)','#if defined(USE_ESP32)')
-    edit(parts/'mdns/mdns_component.cpp','#elif defined(USE_WIFI)\n    MDNS_STATIC_CONST_CHAR(NETWORK_WIFI', '#elif defined(USE_ESP32)\n    MDNS_STATIC_CONST_CHAR(NETWORK_WIFI')
     # Provide the native dynamic subscription primitive for HA text inputs, without a separate wizard.
     wizard=(package/'components/api/api_wizard.cpp').read_text(encoding='utf8')
     fn=wizard.split('void APIConnection::resend_state_subscriptions',1)[1].split('#endif',1)[0]
     (src/'linked_inputs.cpp').write_text('#include "esphome/components/api/api_server.h"\nnamespace esphome::api {\nvoid APIConnection::resend_state_subscriptions'+fn+'}\n',encoding='utf8')
-    # Rename ESPHome entry point only; retain its own task, setup, preferences, scheduler and loop.
-    edit(parts/'esp32/core.cpp','void app_main()', 'void start_esphome()')
-
-    for file in src.rglob('*'):
-        if file.is_file():
-            esp32.add_extra_build_file('src/' + file.relative_to(src).as_posix(), file)
+    # Register only the current adapters, never files left by a previous build.
+    for file in [src/'linked_inputs.cpp', target, *(parts/name for name in sources)]:
+        esp32.add_extra_build_file('src/' + file.relative_to(src).as_posix(), file)

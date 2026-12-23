@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
-#include <watch_config.h>
+#include <stopwatch_board.h>
 #include "hal.h"
 #include <memory>
 #include <mooncake_log.h>
@@ -25,14 +25,7 @@ void Hal::init()
 {
     mclog::tagInfo(_tag, "init");
 
-    // Initialize NVS
-    esp_err_t ret = nvs_flash_init();
-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        ret = nvs_flash_init();
-    }
-    ESP_ERROR_CHECK(ret);
-
+    // ESPHome initializes NVS before running boot automations.
     i2c_init();
     pmic_init();
     ioe_init();
@@ -69,7 +62,6 @@ std::uint32_t Hal::millis()
 
 void Hal::feedTheDog()
 {
-    wifi_tick();
     vTaskDelay(1);
 }
 

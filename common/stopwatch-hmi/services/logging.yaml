@@ -1,6 +1,3 @@
-# M5Stack StopWatch configuration: services/logging.yaml
-
-# Use the factory logger before the ESPHome task starts.
-watch_mic:
-  logging:
-    level: INFO
+logger:
+  level: INFO
+  hardware_uart: USB_SERIAL_JTAG

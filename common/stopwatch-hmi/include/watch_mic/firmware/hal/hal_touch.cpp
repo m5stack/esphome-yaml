@@ -3,7 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
-#include <watch_config.h>
+#include <stopwatch_board.h>
 #include "hal.h"
 #include "drivers/cst820/cst820.h"
 #include "drivers/cst9217/cst9217.h"

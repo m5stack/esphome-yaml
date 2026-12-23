@@ -1,14 +1,6 @@
 # M5Stack StopWatch configuration: board/audio.yaml
 
-# ES8311 full-duplex audio shares one clock and codec.
-watch_mic:
-  i2s:
-    mclk: GPIO18
-    bclk: GPIO17
-    data_in: GPIO16
-    lrclk: GPIO15
-    data_out: GPIO21
-
+# The two paths must share the ES8311 clock and DMA channels.
 microphone:
   - platform: watch_mic
     id: watch_microphone

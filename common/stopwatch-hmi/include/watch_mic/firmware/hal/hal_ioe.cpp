@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal.h"
-#include <watch_config.h>
+#include <stopwatch_board.h>
 #include <mooncake_log.h>
 #include <driver/gpio.h>
 #include <M5IOE1.h>

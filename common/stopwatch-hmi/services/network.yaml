@@ -1,6 +1,16 @@
 # M5Stack StopWatch configuration: services/network.yaml
 
-# The StopWatch HAL owns the radio and captive portal. Do not add wifi: here.
+wifi:
+  id: watch_wifi
+  post_connect_roaming: false
+  power_save_mode: none
+  reboot_timeout: 0s
+  # Use the device name including the MAC suffix so each watch has its own SSID.
+  ap:
+    ap_timeout: 30s
+
+captive_portal:
+
 network:
   enable_ipv6: false
 
@@ -18,3 +28,8 @@ api:
 # Required by the on-device connection guide, including dashboard imports.
 provisioning:
   timeout: 15min
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: stopwatch::sync_wifi(*id(watch_wifi));

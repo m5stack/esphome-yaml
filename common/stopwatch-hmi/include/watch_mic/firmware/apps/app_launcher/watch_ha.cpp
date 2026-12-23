@@ -23,16 +23,9 @@
 #include <vector>
 
 namespace watchha {
-std::string stationIP();
 bool captureMic(std::vector<int16_t>&);
 void setImage(const std::string& host,const std::string& path,bool cover,uint32_t artRevision);
 bool cameraFailed();
-}
-namespace esphome::network {
-static IPAddresses address{};
-static bool up=false;
-bool watch_sta_connected(){return up;}
-IPAddresses watch_sta_addresses(){return address;}
 }
 namespace esphome::watch_mic {
 // The native API loop must never wait for I2S. One consumer owns conversion
@@ -473,11 +466,10 @@ void poll(){
     if(!initialized)return;
     watch_mic::WatchMic::instance->pump();
     pollClock();
-    auto ip=stationIP();network::up=!ip.empty();network::address[0]=network::IPAddress(ip.c_str());
     auto* server=api::global_api_server;auto* va=voice_assistant::global_voice_assistant;
     std::lock_guard lock(guard);
     linked=server->get_noise_ctx().has_psk();expired=provisioning::global_provisioning_manager->closed();
-    bool online=network::up&&linked&&server->is_connected_with_state_subscription();
+    bool online=network::is_connected()&&linked&&server->is_connected_with_state_subscription();
     if(!online){
         for(auto &slot:slots)slot.present=false;
         picture.clear();playerPicture.clear();localPlayerPicture.clear();updateCover();pending={};lightPending={};musicPending.clear();fanPending={};tempPending=modePending={};lastCall=0;view.busy=false;
