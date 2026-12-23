@@ -1,0 +1,300 @@
+substitutions:
+  name: stickc-plus
+  friendly_name: M5StickC PLUS
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2026.12.1
+  name_add_mac_suffix: true
+
+esp32:
+  variant: esp32
+  cpu_frequency: 240MHz
+  flash_size: 4MB
+  flash_mode: qio
+  flash_frequency: 80MHz
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ap:
+
+api:
+  encryption:
+
+ota:
+  - platform: esphome
+
+captive_portal:
+
+# AXP192 PMU, MPU6886 IMU and BM8563 RTC share the internal I2C bus.
+i2c:
+  id: bus_internal
+  sda: GPIO21
+  scl: GPIO22
+  scan: true
+
+# ST7789v2 panel only; MISO is not wired.
+spi:
+  clk_pin: GPIO13
+  mosi_pin:
+    number: GPIO15
+    ignore_strapping_warning: true
+
+external_components:
+  # AXP192 and its regulator rails are only on the feature branch.
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp192, axp_base, regulator]
+    refresh: 0s
+
+axp192:
+  id: pmu
+  i2c_id: bus_internal
+
+# The SPM1423 is a PDM microphone. On the ESP32 the LRCLK pin is its clock.
+i2s_audio:
+  - id: i2s_mic_bus
+    i2s_lrclk_pin:
+      number: GPIO0
+      ignore_strapping_warning: true
+
+microphone:
+  - platform: i2s_audio
+    id: spm1423_mic
+    i2s_audio_id: i2s_mic_bus
+    i2s_din_pin: GPIO34
+    adc_type: external
+    pdm: true
+    pdm_dsr: 8
+    channel: right
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    # The PDM signal has a DC bias; removing it keeps quiet readings meaningful.
+    correct_dc_offset: true
+
+# LDOIO0 supplies the SPM1423 and LDO3 supplies LCD_LOGIC_VCC. Regulators run
+# at HARDWARE (800), after the AXP192 hub (900) and before the microphone and
+# display (DATA, 600).
+regulator:
+  - platform: axp192
+    axp_id: pmu
+    rails:
+      - id: mic_power
+        rail: LDOIO0
+        voltage: 3000mV
+        always_on: true
+        startup_delay: 10ms
+      - id: lcd_logic
+        rail: LDO3
+        voltage: 3000mV
+        always_on: true
+        startup_delay: 10ms
+
+sensor:
+  # The AXP192 has no fuel gauge; battery_level is estimated from voltage and
+  # charge current and is unavailable when no battery is present.
+  - platform: axp192
+    axp_id: pmu
+    update_interval: 60s
+    battery_level:
+      name: "Battery Level"
+      entity_category: diagnostic
+    battery_voltage:
+      name: "Battery Voltage"
+      entity_category: diagnostic
+    vbus_voltage:
+      name: "USB Voltage"
+      entity_category: diagnostic
+    vbus_current:
+      name: "USB Current"
+      entity_category: diagnostic
+    die_temperature:
+      name: "Internal Temperature"
+      entity_category: diagnostic
+
+  - platform: wifi_signal
+    name: "WiFi Signal dB"
+    update_interval: 60s
+    entity_category: diagnostic
+
+  - platform: uptime
+    name: "Uptime"
+    entity_category: diagnostic
+
+  # Level relative to digital full scale, not calibrated dB SPL.
+  - platform: sound_level
+    id: microphone_level
+    microphone: spm1423_mic
+    measurement_duration: 500ms
+    passive: false
+    peak:
+      name: "Microphone Peak"
+      entity_category: diagnostic
+
+  # Acceleration includes gravity while stationary; gyro readings are in °/s.
+  - platform: mpu6886
+    i2c_id: bus_internal
+    accel_x:
+      icon: mdi:axis-x-arrow
+      name: "MPU6886 Accel X"
+      id: imu_ax
+    accel_y:
+      icon: mdi:axis-y-arrow
+      name: "MPU6886 Accel Y"
+      id: imu_ay
+    accel_z:
+      icon: mdi:axis-z-arrow
+      name: "MPU6886 Accel Z"
+      id: imu_az
+    gyro_x:
+      icon: mdi:axis-x-rotate-clockwise
+      name: "MPU6886 Gyro X"
+    gyro_y:
+      icon: mdi:axis-y-rotate-clockwise
+      name: "MPU6886 Gyro Y"
+    gyro_z:
+      icon: mdi:axis-z-rotate-clockwise
+      name: "MPU6886 Gyro Z"
+    temperature:
+      name: "MPU6886 Temperature"
+      id: imu_temp
+      entity_category: diagnostic
+    update_interval: 5s
+
+binary_sensor:
+  - platform: axp192
+    axp_id: pmu
+    battery_charging:
+      name: "Battery Charging"
+      entity_category: diagnostic
+    battery_discharging:
+      name: "Battery Discharging"
+      entity_category: diagnostic
+    vbus_present:
+      name: "VBus Supply Present"
+      entity_category: diagnostic
+
+  # Both buttons are input-only and active low.
+  - platform: gpio
+    pin:
+      number: GPIO37
+      inverted: true
+    name: "Button A"
+
+  - platform: gpio
+    pin:
+      number: GPIO39
+      inverted: true
+    name: "Button B"
+
+output:
+  # LDO2 supplies LCD_BL_VCC and sets backlight brightness by voltage.
+  - platform: axp192
+    axp_id: pmu
+    rail: LDO2
+    id: lcd_backlight_output
+    min_voltage: 2500
+    max_voltage: 3300
+
+  # Red status LED: anode to 3.3 V, cathode to GPIO10.
+  - platform: ledc
+    pin: GPIO10
+    id: red_led_output
+    inverted: true
+
+  # The passive buzzer needs a 4 kHz PWM drive, as used by M5Stack FactoryTest.
+  - platform: ledc
+    pin:
+      number: GPIO2
+      ignore_strapping_warning: true
+    id: buzzer_output
+    frequency: 4000Hz
+
+light:
+  - platform: monochromatic
+    id: display_backlight
+    name: "LCD Backlight"
+    icon: mdi:brightness-6
+    output: lcd_backlight_output
+    restore_mode: ALWAYS_ON
+    default_transition_length: 250ms
+
+  - platform: monochromatic
+    name: "Red LED"
+    output: red_led_output
+
+remote_transmitter:
+  # The IR LED is wired like the red LED (anode to 3.3 V, cathode to GPIO9),
+  # so it must idle high and be driven low during carrier marks.
+  - pin:
+      number: GPIO9
+      inverted: true
+    id: ir_tx
+    carrier_duty_percent: 50%
+    non_blocking: true
+
+infrared:
+  - platform: ir_rf_proxy
+    name: "IR Transmitter"
+    remote_transmitter_id: ir_tx
+
+rtttl:
+  id: buzzer_rtttl
+  output: buzzer_output
+  # 50% duty is the AC drive a passive buzzer needs.
+  gain: 0.8
+
+time:
+  - platform: homeassistant
+    on_time_sync:
+      - bm8563.write_time: rtc_time
+
+  - platform: bm8563
+    id: rtc_time
+    i2c_id: bus_internal
+
+button:
+  - platform: template
+    name: "Buzzer"
+    id: buzzer_button
+    icon: mdi:bullhorn
+    on_press:
+      - rtttl.play:
+          id: buzzer_rtttl
+          # B7 (3951 Hz) is the closest RTTTL note to the factory 4 kHz, 100 ms beep.
+          rtttl: "beep:d=16,o=7,b=150:b,p,b"
+
+  - platform: restart
+    name: "Restart"
+    id: restart_button
+    icon: mdi:restart
+    entity_category: config
+
+  - platform: axp192
+    axp_id: pmu
+    shutdown:
+      name: "Power Off"
+      entity_category: config
+
+display:
+  - platform: mipi_spi
+    id: lcd
+    model: ST7789V
+    rotation: 270
+    # The old st7789v preset drove the panel with INVON; mipi_spi leaves
+    # inversion to the config.
+    invert_colors: true
+    dimensions:
+      width: 135
+      height: 240
+      offset_width: 52
+      offset_height: 40
+    cs_pin:
+      number: GPIO5
+      ignore_strapping_warning: true
+    dc_pin: GPIO23
+    reset_pin: GPIO18
+    show_test_card: true

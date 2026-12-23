@@ -110,6 +110,11 @@ asset = "m5stack-station-bat"
 title = "M5Station Battery"
 
 [[firmware]]
+config = "examples/kit/stickc-plus.factory.yaml"
+asset = "m5stack-stickc-plus"
+title = "M5StickC PLUS"
+
+[[firmware]]
 config = "examples/voice-assistant/atom-voices3r-satellite.factory.yaml"
 asset = "m5stack-atom-voices3r-voice-assistant"
 title = "Atom VoiceS3R Voice Assistant"
