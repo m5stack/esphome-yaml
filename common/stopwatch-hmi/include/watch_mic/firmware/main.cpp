@@ -8,6 +8,7 @@
 #include <apps/apps.h>
 #include <hal/hal.h>
 #include <sdkconfig.h>
+#include <watch_config.h>
 
 using namespace mooncake;
 
@@ -15,10 +16,8 @@ extern "C" void start_esphome();
 extern "C" void app_main(void)
 {
     // Setup logger
-    mclog::set_level(mclog::level_info);
+    mclog::set_level(watch_config::log_errors_only ? mclog::level_error : mclog::level_info);
     mclog::set_time_format(mclog::time_format_unix_milliseconds);
-
-
 
     // HAL init
     GetHAL().init();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The device and the host smoke test share this LVGL renderer and gesture state machine.
+#include <watch_config.h>
 #include "dashboard.h"
 #include "watch_ha.h"
 #include <lvgl.h>
@@ -27,12 +28,12 @@ struct Glyph { uint32_t code,offset; uint8_t advance,w,h; int8_t x,y; };
 #include <assets/dashboard_data.h>
 using namespace ui_data;
 constexpr int W=468,H=466;
-constexpr uint32_t guideDurationMs=5000;
+constexpr uint32_t guideDurationMs=watch_config::guide_duration;
 constexpr unsigned white=0xf5f9ff, muted=0xaab3c1, dark=0x101620, blue=0xadc1ff;
 constexpr unsigned accent[]={0x77e5ff,0xff9db6,blue,0xffd17b,0x7ccaff,0x9be4b8,0x68ebcc};
 constexpr unsigned modeColor[]={0x7ccaff,0xffac78,0x6fe2db,0xbcadff};
 constexpr Id icons[]={home0,home1,home2,home3,home4,home5,home6,home7,home8};
-constexpr const char* names[]={"HA Bot","Music","Settings","Light","AC","Camera","Fan","Alarm","Stopwatch"};
+constexpr auto& names=watch_config::labels;
 constexpr const char* modes[]={"Cool","Heat","Dry","Auto"};
 constexpr Id symbols[]={ic_snow,ic_sun,ic_drop,ic_auto};
 constexpr Id modeSmall[]={sm_snow,sm_sun,sm_drop,sm_auto};
@@ -43,7 +44,7 @@ constexpr unsigned focusGreen=0x54e395;
 constexpr const char* times[]={"15 s","30 s","1 min","Always on"};
 constexpr const char* saverTimes[]={"30 s","1 min","30 min","60 min"};
 constexpr uint32_t timeoutMs[]={15000,30000,60000,0};
-constexpr int defaultTimeout=3; // Always on; only an explicit selection sets a deadline.
+constexpr int defaultTimeout=watch_config::screen_off;
 constexpr uint32_t saverMs[]={30000,60000,1800000,3600000};
 enum Setting { Brightness,DisplayOff,SaverDelay,Feedback,Wifi,Volume };
 constexpr const char* items[]={"Brightness","Screen off","Screensaver","Buttons","Wi-Fi","Volume"};
@@ -952,7 +953,7 @@ bool init(){
     lv_obj_add_event_cb(lv_scr_act(),[](lv_event_t* e){Paint{lv_event_get_draw_ctx(e)}.render();},LV_EVENT_DRAW_MAIN,nullptr);
     auto& hal=GetHAL();s.level=hal.getBackLightBrightness();s.volume=hal.getSpeakerVolume(true);
     s.timeout=std::clamp(int(Settings("system").GetInt("ui_timeout",defaultTimeout)),0,3);
-    s.saverDelay=std::clamp(int(Settings("system").GetInt("ui_saver",0)),0,3);
+    s.saverDelay=std::clamp(int(Settings("system").GetInt("ui_saver",watch_config::screensaver)),0,3);
     s.pairedBefore=Settings("native_ha").GetInt("bound",-1)>=0;
     hal.playBootSfx();return true;
 }
@@ -989,7 +990,7 @@ const char* update(){
             if(!s.menu && s.app==Setup && (changed||wasOnline!=s.link.online) && (s.detail<0||s.detail==Wifi))dirty();
             if(!s.menu&&s.app==Music&&available()&&watchha::photo(scene,true,s.link.state.artRevision)){cached=-1;s.coverReady=true;dirty();}
             if(!s.cameraReady && s.frozen){s.frozen=false;watchha::pauseCamera(false);}
-            if(s.cameraReady&&!s.frozen&&now-s.imageTime>7000){s.cameraReady=false;dirty();}
+            if(s.cameraReady&&!s.frozen&&now-s.imageTime>watch_config::camera_stale_timeout){s.cameraReady=false;dirty();}
         }
     }
     auto stock=sample(now);if(stock||s.screen==Screen::Off)return stock;
@@ -1009,7 +1010,7 @@ const char* update(){
     // New frames are independent of the slow settings/HA poll. Only pull while
     // the live view owns the shared backdrop, after checking sleep deadlines.
     if(!s.menu && s.app==Camera && available() && !s.frozen &&
-       (!s.cameraReady || now-s.imageTime>=33) && watchha::photo(scene,false,0)){
+       (!s.cameraReady || now-s.imageTime>=watch_config::camera_frame_interval) && watchha::photo(scene,false,0)){
         cached=-1;s.cameraReady=true;s.imageTime=now;dirty();
     }
     if(inSettingsList())s.list.animate(now);

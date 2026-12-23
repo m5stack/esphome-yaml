@@ -1,0 +1,13 @@
+# M5Stack StopWatch configuration: board/display.yaml
+
+# CO5300 QSPI AMOLED. The expander handles panel reset.
+watch_mic:
+  display:
+    clk: GPIO40
+    data0: GPIO41
+    data1: GPIO42
+    data2: GPIO46
+    data3: GPIO45
+    cs: GPIO39
+    te: GPIO38
+    frequency: 80MHz

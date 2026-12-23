@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <watch_config.h>
 #include "hal.h"
 #include "utils/settings/settings.h"
 #include <apps/common/audio/audio.h>
@@ -13,8 +14,8 @@
 static const std::string_view _tag = "HAL-BTN";
 
 // USER BUTTON
-#define USER_BUTTONA_PIN (gpio_num_t)2
-#define USER_BUTTONB_PIN (gpio_num_t)1
+#define USER_BUTTONA_PIN static_cast<gpio_num_t>(watch_config::buttons_button_a)
+#define USER_BUTTONB_PIN static_cast<gpio_num_t>(watch_config::buttons_button_b)
 
 void Hal::button_init()
 {

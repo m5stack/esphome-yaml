@@ -1,0 +1,7 @@
+# M5Stack StopWatch configuration: board/buttons.yaml
+
+# Active-low buttons with internal pull-ups; pressing both returns home.
+watch_mic:
+  buttons:
+    button_a: GPIO2
+    button_b: GPIO1

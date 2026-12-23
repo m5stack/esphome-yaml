@@ -1,0 +1,8 @@
+# M5Stack StopWatch configuration: board/bus.yaml
+
+# Shared by the PMIC, expander, touch controller, codec, IMU and RTC.
+watch_mic:
+  i2c:
+    sda: GPIO47
+    scl: GPIO48
+    frequency: 100kHz

@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <watch_config.h>
 #include "hal.h"
 #include <memory>
 #include <mooncake_log.h>
@@ -103,8 +104,8 @@ void Hal::factoryReset()
 /* -------------------------------------------------------------------------- */
 #include <i2c_bus.h>
 
-#define I2C_SCL_PIN (gpio_num_t)48
-#define I2C_SDA_PIN (gpio_num_t)47
+#define I2C_SCL_PIN static_cast<gpio_num_t>(watch_config::i2c_scl)
+#define I2C_SDA_PIN static_cast<gpio_num_t>(watch_config::i2c_sda)
 
 void Hal::i2c_init()
 {
@@ -118,7 +119,7 @@ void Hal::i2c_init()
         .scl_pullup_en = true,
         .master =
             {
-                .clk_speed = 100000,
+                .clk_speed = watch_config::i2c_frequency,
             },
         .clk_flags = 0,
     };

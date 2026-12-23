@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "hal.h"
+#include <watch_config.h>
 #include <mooncake_log.h>
 #include <driver/gpio.h>
 #include <M5IOE1.h>
@@ -17,8 +18,8 @@ static std::unique_ptr<M5IOE1> _ioe;
 
 namespace {
 
-constexpr uint8_t _ioe_addr_primary   = 0x4F;
-constexpr uint8_t _ioe_addr_secondary = 0x6F;
+constexpr uint8_t _ioe_addr_primary   = watch_config::outputs_primary_address;
+constexpr uint8_t _ioe_addr_secondary = watch_config::outputs_secondary_address;
 int _l3b_en_retry_count               = 0;
 
 }  // namespace
@@ -32,7 +33,7 @@ int _l3b_en_retry_count               = 0;
 #define PY32_MUX_CTR_PIN       M5IOE1_PIN_1   // GPIO_PIN_1 (PB5-IO1): CH442E MUX CONTROL
 #define PY32_AU_EN_PIN         M5IOE1_PIN_3   // GPIO_PIN_3 (PA1-IO3): AUDIO ENABLE
 #define PY32_MOTOR_PWM_CHANNEL 0
-#define SPK_PA_PIN             (gpio_num_t)14
+#define SPK_PA_PIN             static_cast<gpio_num_t>(watch_config::outputs_amplifier_pin)
 
 void _vibrator_init();
 

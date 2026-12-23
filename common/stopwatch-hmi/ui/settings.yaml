@@ -1,0 +1,7 @@
+# M5Stack StopWatch configuration: ui/settings.yaml
+
+# First boot only. Values saved on the device take precedence.
+watch_mic:
+  settings:
+    screen_off: "Always on"
+    screensaver: 30s

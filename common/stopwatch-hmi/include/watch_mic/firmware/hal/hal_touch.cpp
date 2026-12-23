@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <watch_config.h>
 #include "hal.h"
 #include "drivers/cst820/cst820.h"
 #include "drivers/cst9217/cst9217.h"
@@ -14,7 +15,7 @@
 namespace {
 
 constexpr std::string_view Tag         = "HAL-Touch";
-constexpr gpio_num_t TouchInterruptPin = GPIO_NUM_13;
+constexpr gpio_num_t TouchInterruptPin = static_cast<gpio_num_t>(watch_config::touch_interrupt_pin);
 std::unique_ptr<Cst820> cst820;
 std::unique_ptr<Cst9217> cst9217;
 

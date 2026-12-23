@@ -41,8 +41,9 @@ def rgb565(r,g,b):
 
 def render_fonts(config, out, blob, header):
     faces = [FONT_CACHE[config[key]] for key in ('ui_font','fallback_font')]
-    sets = json.loads((ROOT / 'glyphs.json').read_text('utf8'))
-    for name,(size, height, ascender, chars) in sets.items():
+    for name, spec in config['fonts'].items():
+        size, chars = spec['size'], spec['glyphs']
+        height, ascender = spec.get('height', 0), spec.get('ascender', 0)
         for face in faces:
             face.set_pixel_sizes(0, size)
         if name == 'g24' and config['chinese_glyphs']:

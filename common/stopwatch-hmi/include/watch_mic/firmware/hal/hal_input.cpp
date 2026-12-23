@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <watch_config.h>
 #include "hal.h"
 #include <algorithm>
 #include <freertos/task.h>
@@ -11,8 +12,8 @@
 
 namespace {
 
-constexpr uint32_t TouchMaxAgeMs       = 50;
-constexpr uint32_t InputPollIntervalMs = 8;
+constexpr uint32_t TouchMaxAgeMs       = watch_config::touch_max_age;
+constexpr uint32_t InputPollIntervalMs = watch_config::touch_sample_interval;
 
 }  // namespace
 

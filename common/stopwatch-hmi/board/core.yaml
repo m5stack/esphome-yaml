@@ -1,0 +1,30 @@
+# M5Stack StopWatch configuration: board/core.yaml
+
+esphome:
+  name: m5-stopwatch
+  friendly_name: M5Stack StopWatch
+  name_add_mac_suffix: true
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    version: 5.5.6
+    advanced:
+      # The factory provisioning AP needs a DHCP server without ESPHome wifi:.
+      enable_lwip_dhcp_server: true
+    sdkconfig_options:
+      CONFIG_ESP_MAIN_TASK_STACK_SIZE: "10240"
+      CONFIG_FATFS_LFN_HEAP: "y"
+      CONFIG_FREERTOS_HZ: "1000"
+      CONFIG_MCUI_RENDER_VECTOR: "y"
+      CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES: "2"
+      CONFIG_LWIP_MAX_SOCKETS: "16"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+preferences:
+  flash_write_interval: 1s

@@ -1,0 +1,20 @@
+# M5Stack StopWatch configuration: services/music.yaml
+
+sendspin:
+  id: watch_hub
+  task_stack_in_psram: true
+
+media_source:
+  - platform: sendspin
+    id: watch_stream
+    codecs: [FLAC, PCM]
+    sample_rate: 44100
+    bits_per_sample: 16
+    buffer_size: 384000
+    task_stack_in_psram: true
+
+media_player:
+  - platform: watch_mic
+    id: watch_music
+    stream: watch_stream
+    name: "Watch Speaker"

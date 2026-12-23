@@ -1,0 +1,20 @@
+# M5Stack StopWatch configuration: services/network.yaml
+
+# The StopWatch HAL owns the radio and captive portal. Do not add wifi: here.
+network:
+  enable_ipv6: false
+
+mdns:
+
+api:
+  id: native_api
+  port: 6053
+  encryption: {}
+  reboot_timeout: 0s
+  max_connections: 3
+  homeassistant_services: true
+  homeassistant_states: true
+
+# Required by the on-device connection guide, including dashboard imports.
+provisioning:
+  timeout: 15min

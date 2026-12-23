@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <watch_config.h>
 #include "hal.h"
 #include "mooncake_display.h"
 #include <m5gfx_backend.h>
@@ -22,13 +23,13 @@ static const std::string_view _tag = "HAL-Display";
 /* -------------------------------------------------------------------------- */
 /*                               Amoled display                               */
 /* -------------------------------------------------------------------------- */
-static constexpr gpio_num_t cfg_pin_sclk = GPIO_NUM_40;
-static constexpr gpio_num_t cfg_pin_io0  = GPIO_NUM_41;
-static constexpr gpio_num_t cfg_pin_io1  = GPIO_NUM_42;
-static constexpr gpio_num_t cfg_pin_io2  = GPIO_NUM_46;
-static constexpr gpio_num_t cfg_pin_io3  = GPIO_NUM_45;
-static constexpr gpio_num_t cfg_pin_cs   = GPIO_NUM_39;
-static constexpr gpio_num_t cfg_pin_te   = GPIO_NUM_38;
+static constexpr gpio_num_t cfg_pin_sclk = static_cast<gpio_num_t>(watch_config::display_clk);
+static constexpr gpio_num_t cfg_pin_io0  = static_cast<gpio_num_t>(watch_config::display_data0);
+static constexpr gpio_num_t cfg_pin_io1  = static_cast<gpio_num_t>(watch_config::display_data1);
+static constexpr gpio_num_t cfg_pin_io2  = static_cast<gpio_num_t>(watch_config::display_data2);
+static constexpr gpio_num_t cfg_pin_io3  = static_cast<gpio_num_t>(watch_config::display_data3);
+static constexpr gpio_num_t cfg_pin_cs   = static_cast<gpio_num_t>(watch_config::display_cs);
+static constexpr gpio_num_t cfg_pin_te   = static_cast<gpio_num_t>(watch_config::display_te);
 static constexpr gpio_num_t cfg_pin_rst  = GPIO_NUM_NC;
 
 class Panel_CO5300 : public lgfx::Panel_AMOLED {
@@ -86,7 +87,7 @@ public:
         {
             auto cfg = _bus_instance.config();
 
-            cfg.freq_write = 80000000;
+            cfg.freq_write = watch_config::display_frequency;
             cfg.freq_read  = 10000000;  // irrelevant
 
             cfg.pin_sclk = cfg_pin_sclk;

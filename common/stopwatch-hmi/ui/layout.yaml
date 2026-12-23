@@ -1,0 +1,16 @@
+# M5Stack StopWatch configuration: ui/layout.yaml
+
+# Labels follow the fixed launcher slots, not the user's saved icon order.
+watch_mic:
+  layout:
+    guide_duration: 5s
+    labels:
+      assist: "HA Bot"
+      music: "Music"
+      settings: "Settings"
+      light: "Light"
+      climate: "AC"
+      camera: "Camera"
+      fan: "Fan"
+      alarm: "Alarm"
+      stopwatch: "Stopwatch"

@@ -3,6 +3,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
+#include <watch_config.h>
 #include "hal.h"
 #include "audio_gate.h"
 #include <esp_timer.h>
@@ -22,11 +23,11 @@
 static const std::string_view _tag = "HAL-Audio";
 
 #define I2S_PORT         I2S_NUM_0
-#define I2S_MCLK_PIN     (gpio_num_t)18
-#define I2S_BCLK_PIN     (gpio_num_t)17
-#define I2S_DADC_IN_PIN  (gpio_num_t)16
-#define I2S_LRCK_PIN     (gpio_num_t)15
-#define I2S_DDAC_OUT_PIN (gpio_num_t)21
+#define I2S_MCLK_PIN static_cast<gpio_num_t>(watch_config::i2s_mclk)
+#define I2S_BCLK_PIN static_cast<gpio_num_t>(watch_config::i2s_bclk)
+#define I2S_DADC_IN_PIN static_cast<gpio_num_t>(watch_config::i2s_data_in)
+#define I2S_LRCK_PIN static_cast<gpio_num_t>(watch_config::i2s_lrclk)
+#define I2S_DDAC_OUT_PIN static_cast<gpio_num_t>(watch_config::i2s_data_out)
 
 static class AudioCodec {
 public:
