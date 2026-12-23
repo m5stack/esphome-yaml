@@ -74,7 +74,7 @@ target_compile_definitions(${COMPONENT_LIB} PUBLIC LV_CONF_SKIP=1 LV_COLOR_DEPTH
 target_compile_options(${COMPONENT_LIB} PRIVATE -O2)
 ''')
         (sdk/'.complete').touch()
-    esp32.add_idf_component(name='M5GFX',repo='https://github.com/m5stack/M5GFX.git',ref='0.2.24')
+
     for name in specs:
         if not name.endswith('_SensorAPI'):
             esp32.add_idf_component(name=name,path=(sdk/name).as_posix())

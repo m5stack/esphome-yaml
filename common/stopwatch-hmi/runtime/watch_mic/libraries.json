@@ -9,6 +9,11 @@
     "v1.5.0",
     "d9ea0ff6923a0999dfd59c733f0c5166b02753ab84c2d8fa4ebbb2afc8148342"
   ],
+  "M5GFX": [
+    "m5stack/M5GFX",
+    "0.2.24",
+    "b8ed0839b0852b66fc0c98ef94dce34f34039b8a0537bcbc6283f4936f2fb085"
+  ],
   "M5IOE1": [
     "m5stack/M5IOE1",
     "1.0.8",
