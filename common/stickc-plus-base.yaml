@@ -137,20 +137,32 @@ sensor:
   # Acceleration includes gravity while stationary; gyro readings are in °/s.
   - platform: mpu6886
     i2c_id: bus_internal
-    address: 0x68
-    update_interval: 1s
     accel_x:
-      name: "IMU Accel X"
+      icon: mdi:axis-x-arrow
+      name: "MPU6886 Accel X"
+      id: imu_ax
     accel_y:
-      name: "IMU Accel Y"
+      icon: mdi:axis-y-arrow
+      name: "MPU6886 Accel Y"
+      id: imu_ay
     accel_z:
-      name: "IMU Accel Z"
+      icon: mdi:axis-z-arrow
+      name: "MPU6886 Accel Z"
+      id: imu_az
     gyro_x:
-      name: "IMU Gyro X"
+      icon: mdi:axis-x-rotate-clockwise
+      name: "MPU6886 Gyro X"
     gyro_y:
-      name: "IMU Gyro Y"
+      icon: mdi:axis-y-rotate-clockwise
+      name: "MPU6886 Gyro Y"
     gyro_z:
-      name: "IMU Gyro Z"
+      icon: mdi:axis-z-rotate-clockwise
+      name: "MPU6886 Gyro Z"
+    temperature:
+      name: "MPU6886 Temperature"
+      id: imu_temp
+      entity_category: diagnostic
+    update_interval: 5s
 
 binary_sensor:
   - platform: axp192
@@ -193,13 +205,13 @@ output:
     id: red_led_output
     inverted: true
 
-  # Passive buzzer on GPIO2. LEDC uses its default settings; the RTTTL player
-  # retunes the output for every note.
+  # The passive buzzer needs a 4 kHz PWM drive, as used by M5Stack FactoryTest.
   - platform: ledc
     pin:
       number: GPIO2
       ignore_strapping_warning: true
     id: buzzer_output
+    frequency: 4000Hz
 
 light:
   - platform: monochromatic
@@ -233,7 +245,7 @@ rtttl:
   id: buzzer_rtttl
   output: buzzer_output
   # 50% duty is the AC drive a passive buzzer needs.
-  gain: 0.5
+  gain: 0.8
 
 time:
   - platform: homeassistant
@@ -252,7 +264,8 @@ button:
     on_press:
       - rtttl.play:
           id: buzzer_rtttl
-          rtttl: "beep:d=4,o=5,b=180:16e,16e"
+          # B7 (3951 Hz) is the closest RTTTL note to the factory 4 kHz, 100 ms beep.
+          rtttl: "beep:d=16,o=7,b=150:b,p,b"
 
   - platform: restart
     name: "Restart"
