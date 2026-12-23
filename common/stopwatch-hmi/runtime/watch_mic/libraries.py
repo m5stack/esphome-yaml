@@ -26,7 +26,7 @@ def unpack(archive, dest):
         for item in z.infolist():
             rel = item.filename.partition('/')[2]
             if item.is_dir() or not rel.startswith(('src/','include/','third_party/','backends/',
-                        'cmake/','CMakeLists.txt','Kconfig','lvgl.h','lv_conf_template.h','env_support/')):
+                        'bmi','bmm','cmake/','CMakeLists.txt','Kconfig','lvgl.h','lv_conf_template.h','env_support/')):
                 continue
             path = dest / rel
             if not path.resolve().is_relative_to(dest.resolve()):
