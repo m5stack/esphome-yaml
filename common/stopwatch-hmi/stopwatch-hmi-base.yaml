@@ -5,7 +5,7 @@ substitutions:
   stopwatch_ref: main
   # Keep the factory HAL and audio bridge independently versioned.
   stopwatch_component_repo: m5stack/esphome
-  stopwatch_component_ref: dev
+  stopwatch_component_ref: feat-stopwatch
   stopwatch_component_source: github://${stopwatch_component_repo}@${stopwatch_component_ref}
   stopwatch_voice_source:
     type: git
