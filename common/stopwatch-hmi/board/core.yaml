@@ -3,15 +3,16 @@
 esphome:
   name: m5-stopwatch
   friendly_name: M5Stack StopWatch HMI
-  name_add_mac_suffix: true
+  name_add_mac_suffix: false
+  includes: [../include/stopwatch_logic.h]
   build_flags: ["-DLV_DRAW_SW_SUPPORT_A8=1", "-DLV_DRAW_SW_SUPPORT_RGB565A8=1"]
-  includes: [../include/stopwatch_board.h, ../include/stopwatch_network.h, ../include/stopwatch_ui.h]
   on_boot:
     - priority: 790
       then:
         - lambda: |-
-            if (!id(watch_bus).is_failed())
-              stopwatch::init_board(id(watch_bus).get_port(), [](bool on) { if (on) id(watch_pa).turn_on(); else id(watch_pa).turn_off(); });
+            stopwatch_hmi::init(id(watch_bus), [](bool on) {
+              if (on) id(watch_pa).turn_on(); else id(watch_pa).turn_off();
+            });
     - priority: 760
       then:
         - lambda: stopwatch::start_services();
@@ -24,9 +25,7 @@ esphome:
             watchha::bind(id(target_light), id(target_fan), id(target_climate),
                           id(target_media_player), id(target_camera), id(target_watch_speaker));
         - lambda: stopwatch::sync_wifi(*id(watch_wifi));
-        - lambda: |-
-            if (!id(watch_display).is_failed() && !id(watch_lvgl).is_failed() && stopwatch::ready())
-              stopwatch::start_ui(id(watch_lvgl).get_screen_active());
+        - lambda: stopwatch_hmi::launch(id(watch_display), id(watch_lvgl));
 
 esp32:
   board: esp32-s3-devkitc-1
@@ -47,7 +46,8 @@ esp32:
       CONFIG_FREERTOS_HZ: "1000"
       CONFIG_MCUI_RENDER_VECTOR: "y"
       CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES: "2"
-      CONFIG_LWIP_MAX_SOCKETS: "19"
+      # ESPHome needs 20 with native OTA. Reserve four for the custom media and camera paths.
+      CONFIG_LWIP_MAX_SOCKETS: "24"
 
 psram:
   mode: octal

@@ -150,3 +150,5 @@ title = "M5Dial V1.1 HMI"
 config = "examples/hmi/stopwatch-hmi.factory.yaml"
 asset = "m5stack-stopwatch-hmi"
 title = "M5Stack StopWatch HMI"
+# Requires ESPHome 2026.12.2; the shared CI image is pinned to 2026.12.1.
+build = false

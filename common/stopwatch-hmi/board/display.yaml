@@ -5,6 +5,7 @@ display:
   - platform: stopwatch_hw
     id: watch_display
     model: CO5300
+    spi_host: SPI2_HOST
     clk_pin: GPIO40
     data_pins: [GPIO41, GPIO42, GPIO46, GPIO45]
     cs_pin: GPIO39

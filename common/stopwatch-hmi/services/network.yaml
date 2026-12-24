@@ -5,17 +5,21 @@ wifi:
   post_connect_roaming: false
   power_save_mode: none
   reboot_timeout: 0s
-  # Use the device name including the MAC suffix so each watch has its own SSID.
   ap:
+    ssid: M5Stack StopWatch HMI
     ap_timeout: 30s
 
 captive_portal:
+
+ota:
+  - platform: esphome
 
 network:
   enable_ipv6: false
 
 mdns:
 
+# No timed provisioning window: wait for HA to set the first API key.
 api:
   id: native_api
   port: 6053
@@ -24,10 +28,6 @@ api:
   max_connections: 3
   homeassistant_services: true
   homeassistant_states: true
-
-# Required by the on-device connection guide, including dashboard imports.
-provisioning:
-  timeout: 15min
 
 interval:
   - interval: 250ms

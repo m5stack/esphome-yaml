@@ -1,8 +1,17 @@
 # M5Stack StopWatch HMI: shared hardware, services and LVGL configuration.
 substitutions:
-  # Override for fork testing; released packages use upstream main.
+  # Override these defaults together when testing from a fork.
   stopwatch_repo: m5stack/esphome-yaml
   stopwatch_ref: main
+  # Keep the factory HAL and audio bridge independently versioned.
+  stopwatch_component_repo: m5stack/esphome
+  stopwatch_component_ref: dev
+  stopwatch_component_source: github://${stopwatch_component_repo}@${stopwatch_component_ref}
+  stopwatch_voice_source:
+    type: git
+    url: https://github.com/${stopwatch_component_repo}.git
+    ref: ${stopwatch_component_ref}
+    path: esphome/components/stopwatch_hw/overrides
   stopwatch_image_base_url: https://raw.githubusercontent.com/${stopwatch_repo}/refs/heads/${stopwatch_ref}/img/stopwatch-hmi
 
 esphome:
@@ -33,10 +42,10 @@ packages:
 
 # Upstream does not provide the factory Mooncake HAL and shared ES8311 bridge.
 external_components:
-  - source:
-      type: git
-      url: https://github.com/${stopwatch_repo}
-      ref: ${stopwatch_ref}
-      path: common/stopwatch-hmi/include
+  - source: ${stopwatch_component_source}
     components: [stopwatch_hw, watch_mic]
+    refresh: 0s
+  # Scope the 2026.12-compatible speaker transport to this package only.
+  - source: ${stopwatch_voice_source}
+    components: [voice_assistant]
     refresh: 0s
