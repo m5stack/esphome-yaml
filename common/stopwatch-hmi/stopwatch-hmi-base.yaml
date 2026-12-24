@@ -1,8 +1,8 @@
 # M5Stack StopWatch HMI: shared hardware, services and LVGL configuration.
 substitutions:
-  # Use m5stack/esphome-yaml and main after the upstream release.
-  stopwatch_repo: allen1279960730/esphome-yaml
-  stopwatch_ref: StopWatch
+  # Override for fork testing; released packages use upstream main.
+  stopwatch_repo: m5stack/esphome-yaml
+  stopwatch_ref: main
   stopwatch_image_base_url: https://raw.githubusercontent.com/${stopwatch_repo}/refs/heads/${stopwatch_ref}/img/stopwatch-hmi
 
 esphome:
