@@ -1,0 +1,22 @@
+# M5Stack StopWatch configuration: board/audio.yaml
+
+stopwatch_hw:
+  audio_codec:
+    model: ES8311
+    address: 0x18
+  i2s:
+    port: 0
+    mclk_pin: GPIO18
+    bclk_pin: GPIO17
+    din_pin: GPIO16
+    lrclk_pin: GPIO15
+    dout_pin: GPIO21
+
+# The two paths must share the ES8311 clock and DMA channels.
+microphone:
+  - platform: watch_mic
+    id: watch_microphone
+
+speaker:
+  - platform: watch_mic
+    id: watch_speaker

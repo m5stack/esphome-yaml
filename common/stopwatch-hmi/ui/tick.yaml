@@ -1,0 +1,10 @@
+# M5Stack StopWatch configuration: ui/tick.yaml
+
+interval:
+  - interval: 8ms
+    then:
+      - lambda: stopwatch::tick(id(watch_lvgl), id(menu_label), id(connection_dot), id(menu_clock), id(menu_progress));
+
+  - interval: 40ms
+    then:
+      - lambda: watchha::poll();

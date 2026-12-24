@@ -1,0 +1,8 @@
+# M5Stack StopWatch configuration: board/bus.yaml
+
+i2c:
+  id: watch_bus
+  sda: GPIO47
+  scl: GPIO48
+  frequency: 100kHz
+  scan: false

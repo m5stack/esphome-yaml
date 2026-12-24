@@ -1,0 +1,25 @@
+# Active-low keys. The UI handles simultaneous presses and feedback.
+binary_sensor:
+  - platform: gpio
+    id: button_a
+    internal: true
+    pin:
+      number: GPIO2
+      mode: INPUT_PULLUP
+      inverted: true
+    use_interrupt: false
+    trigger_on_initial_state: true
+    on_state:
+      - lambda: stopwatch::button_a.store(x);
+
+  - platform: gpio
+    id: button_b
+    internal: true
+    pin:
+      number: GPIO1
+      mode: INPUT_PULLUP
+      inverted: true
+    use_interrupt: false
+    trigger_on_initial_state: true
+    on_state:
+      - lambda: stopwatch::button_b.store(x);

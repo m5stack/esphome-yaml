@@ -1,0 +1,29 @@
+# M5Stack StopWatch configuration: board/outputs.yaml
+
+# The ES8311 gate switches the amplifier together with the M5IOE1 output.
+output:
+  - platform: gpio
+    id: watch_pa
+    pin: GPIO14
+
+stopwatch_hw:
+  i2c_id: watch_bus
+  # Only the two M5PM1 charge signals used by this board are exposed.
+  pmic:
+    model: M5PM1
+    address: 0x6E
+    charge_status_pin: 2
+    charge_program_pin: 3
+  expander_addresses: [0x4F, 0x6F]
+  expander_frequency: 400kHz
+  # M5IOE1 physical IO numbers (1-14); PWM channels are zero-based.
+  expander_pins:
+    motor_enable: 9
+    l3b_enable: 8
+    speaker_pa: 10
+    touch_reset: 4
+    display_reset: 5
+    mux_control: 1
+    audio_enable: 3
+  motor_pwm_channel: 0
+  motor_pwm_frequency: 5kHz

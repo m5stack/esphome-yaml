@@ -1,0 +1,21 @@
+# Reuse the watch's saved settings instead of maintaining a second preference.
+select:
+  - platform: template
+    id: screen_off
+    name: "Screen off"
+    entity_category: config
+    options: ["15 s", "30 s", "1 min", "Always on"]
+    update_interval: 1s
+    lambda: return id(screen_off).at(stopwatch::screen_off.load());
+    set_action:
+      - lambda: stopwatch::set_delay(id(screen_off), x, stopwatch::screen_off);
+
+  - platform: template
+    id: screensaver
+    name: "Screensaver"
+    entity_category: config
+    options: ["30 s", "1 min", "30 min", "60 min"]
+    update_interval: 1s
+    lambda: return id(screensaver).at(stopwatch::screensaver.load());
+    set_action:
+      - lambda: stopwatch::set_delay(id(screensaver), x, stopwatch::screensaver);

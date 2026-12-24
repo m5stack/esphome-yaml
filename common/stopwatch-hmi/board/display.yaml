@@ -1,0 +1,18 @@
+# M5Stack StopWatch configuration: board/display.yaml
+
+# CO5300: a 466 px dial centered on an even-aligned QSPI transfer window.
+display:
+  - platform: stopwatch_hw
+    id: watch_display
+    model: CO5300
+    spi_host: SPI2_HOST
+    clk_pin: GPIO40
+    data_pins: [GPIO41, GPIO42, GPIO46, GPIO45]
+    cs_pin: GPIO39
+    te_pin: GPIO38
+    data_rate: 80MHz
+    width: 468
+    height: 466
+    offset_x: 6
+    auto_clear_enabled: false
+    update_interval: never

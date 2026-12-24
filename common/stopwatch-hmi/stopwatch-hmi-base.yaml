@@ -1,0 +1,51 @@
+# M5Stack StopWatch HMI: shared hardware, services and LVGL configuration.
+substitutions:
+  # Override these defaults together when testing from a fork.
+  stopwatch_repo: m5stack/esphome-yaml
+  stopwatch_ref: main
+  # Keep the factory HAL and audio bridge independently versioned.
+  stopwatch_component_repo: m5stack/esphome
+  stopwatch_component_ref: feat-stopwatch
+  stopwatch_component_source: github://${stopwatch_component_repo}@${stopwatch_component_ref}
+  stopwatch_voice_source:
+    type: git
+    url: https://github.com/${stopwatch_component_repo}.git
+    ref: ${stopwatch_component_ref}
+    path: esphome/components/stopwatch_hw/overrides
+  stopwatch_image_base_url: https://raw.githubusercontent.com/${stopwatch_repo}/refs/heads/${stopwatch_ref}/img/stopwatch-hmi
+
+esphome:
+  min_version: 2026.12.2
+
+packages:
+  - !include board/core.yaml
+  - !include services/logging.yaml
+  - !include services/network.yaml
+  - !include board/bus.yaml
+  - !include board/outputs.yaml
+  - !include board/display.yaml
+  - !include board/touch.yaml
+  - !include board/buttons.yaml
+  - !include board/audio.yaml
+  - !include board/rtc.yaml
+  - !include board/imu.yaml
+  - !include services/bindings.yaml
+  - !include services/music.yaml
+  - !include services/voice_assistant.yaml
+  - !include services/camera.yaml
+  - !include ui/layout.yaml
+  - !include ui/tick.yaml
+  - !include ui/settings.yaml
+  - !include theme/images.yaml
+  - !include theme/fonts.yaml
+  - !include theme/sounds.yaml
+
+# Upstream does not provide the factory Mooncake HAL and shared ES8311 bridge.
+external_components:
+  - source: ${stopwatch_component_source}
+    components: [stopwatch_hw, watch_mic]
+    refresh: 0s
+  # Scope the 2026.12-compatible speaker transport to this package only.
+  - source: ${stopwatch_voice_source}
+    components: [voice_assistant]
+    refresh: 0s

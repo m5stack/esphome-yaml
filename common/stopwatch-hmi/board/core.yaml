@@ -1,0 +1,56 @@
+# M5Stack StopWatch configuration: board/core.yaml
+
+esphome:
+  name: m5-stopwatch
+  friendly_name: M5Stack StopWatch HMI
+  name_add_mac_suffix: false
+  includes: [../include/stopwatch_logic.h]
+  build_flags: ["-DLV_DRAW_SW_SUPPORT_A8=1", "-DLV_DRAW_SW_SUPPORT_RGB565A8=1"]
+  on_boot:
+    - priority: 790
+      then:
+        - lambda: |-
+            stopwatch_hmi::init(id(watch_bus), [](bool on) {
+              if (on) id(watch_pa).turn_on(); else id(watch_pa).turn_off();
+            });
+    - priority: 760
+      then:
+        - lambda: stopwatch::start_services();
+    - priority: 300
+      then:
+        - lambda: id(watch_wifi).set_enable_on_boot(stopwatch::wifi_enabled());
+    - priority: -100
+      then:
+        - lambda: |-
+            watchha::bind(id(target_light), id(target_fan), id(target_climate),
+                          id(target_media_player), id(target_camera), id(target_watch_speaker));
+        - lambda: stopwatch::sync_wifi(*id(watch_wifi));
+        - lambda: stopwatch_hmi::launch(id(watch_display), id(watch_lvgl));
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  partitions: partitions.csv
+  framework:
+    type: esp-idf
+    advanced:
+      loop_task_stack_size: 20480
+    sdkconfig_options:
+      # Large stock audio and artwork allocations must not consume the internal DMA heap.
+      CONFIG_SPIRAM_USE_CAPS_ALLOC: "n"
+      CONFIG_SPIRAM_USE_MALLOC: "y"
+      CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL: "4096"
+      CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL: "32768"
+      CONFIG_FATFS_LFN_HEAP: "y"
+      CONFIG_FREERTOS_HZ: "1000"
+      CONFIG_MCUI_RENDER_VECTOR: "y"
+      CONFIG_FREERTOS_TASK_NOTIFICATION_ARRAY_ENTRIES: "2"
+      # ESPHome needs 20 with native OTA. Reserve four for the custom media and camera paths.
+      CONFIG_LWIP_MAX_SOCKETS: "24"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+preferences:
+  flash_write_interval: 1s

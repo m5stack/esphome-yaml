@@ -1,0 +1,68 @@
+# M5Stack StopWatch configuration: theme/fonts.yaml
+
+# Build 4-bit glyphs for both the Mooncake and LVGL 9 renderers.
+stopwatch_hw:
+  ui_font: "gfonts://Roboto@500"
+  fallback_font: "gfonts://Noto Sans SC@500"
+  chinese_glyphs: true
+  fonts:
+    ArcClockFont:
+      size: 28
+      height: 33
+      ascender: 26
+      glyphs: " -.0123456789:ALOP"
+    LauncherTitleFont:
+      size: 24
+      height: 27
+      ascender: 22
+      glyphs: " !\"#$$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    StopwatchButtonFont:
+      size: 24
+      height: 29
+      ascender: 23
+      glyphs: "0123456789ADEFHILMNOPRSTUW"
+    StopwatchElapsedFont:
+      size: 48
+      height: 55
+      ascender: 43
+      glyphs: ".123456789:O"
+    UiCommissioner108:
+      size: 100
+      height: 98
+      ascender: 84
+      glyphs: "(0123456789:"
+    UiMontserrat16:
+      size: 16
+      height: 18
+      ascender: 15
+      glyphs: " %-.0123456789:XYZ"
+    UiMontserrat24:
+      size: 24
+      height: 27
+      ascender: 22
+      glyphs: " !-./0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+    UiMontserrat28:
+      size: 28
+      height: 30
+      ascender: 25
+      glyphs: " !-./0123456789:?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+    UiMontserrat36:
+      size: 36
+      height: 40
+      ascender: 33
+      glyphs: "0123456789:"
+    g20:
+      size: 20
+      glyphs: " !\"#$$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·“”…›、。！，？"
+    g24:
+      size: 24
+      glyphs: " !\"#$$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°·“”…›、。！，？"
+    g36:
+      size: 36
+      glyphs: " ABCFHLMSaceghilmnoprstuw"
+    g43:
+      size: 43
+      glyphs: " %0123456789ABCHNOaefglnorstuw°"
+    g59:
+      size: 59
+      glyphs: "%0123456789:"

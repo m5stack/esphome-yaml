@@ -1,0 +1,18 @@
+# M5Stack StopWatch configuration: services/voice_assistant.yaml
+
+voice_assistant:
+  id: assist
+  microphone: watch_microphone
+  speaker: watch_speaker
+  noise_suppression_level: 1
+  auto_gain: 12dBFS
+  on_listening:
+    - lambda: watchha::listening();
+  on_intent_end:
+    - lambda: watchha::intentDone();
+  on_end:
+    - lambda: watchha::speechEnd();
+  on_tts_start:
+    - lambda: watchha::reply(x);
+  on_error:
+    - lambda: watchha::error(code);

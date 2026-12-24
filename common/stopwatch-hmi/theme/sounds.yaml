@@ -1,0 +1,4 @@
+# M5Stack StopWatch configuration: theme/sounds.yaml
+
+stopwatch_hw:
+  sound_url: https://raw.githubusercontent.com/${stopwatch_repo}/refs/heads/${stopwatch_ref}/sound/stopwatch-hmi/startup.wav

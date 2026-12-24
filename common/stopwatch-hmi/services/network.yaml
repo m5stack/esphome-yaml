@@ -1,0 +1,35 @@
+# M5Stack StopWatch configuration: services/network.yaml
+
+wifi:
+  id: watch_wifi
+  post_connect_roaming: false
+  power_save_mode: none
+  reboot_timeout: 0s
+  ap:
+    ssid: M5Stack StopWatch HMI
+    ap_timeout: 30s
+
+captive_portal:
+
+ota:
+  - platform: esphome
+
+network:
+  enable_ipv6: false
+
+mdns:
+
+# No timed provisioning window: wait for HA to set the first API key.
+api:
+  id: native_api
+  port: 6053
+  encryption: {}
+  reboot_timeout: 0s
+  max_connections: 3
+  homeassistant_services: true
+  homeassistant_states: true
+
+interval:
+  - interval: 250ms
+    then:
+      - lambda: stopwatch::sync_wifi(*id(watch_wifi));

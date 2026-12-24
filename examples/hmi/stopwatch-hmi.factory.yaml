@@ -1,0 +1,9 @@
+# First installation on a blank M5Stack StopWatch.
+packages:
+  m5stack-stopwatch-hmi: !include ../../common/stopwatch-hmi/stopwatch-hmi-base.yaml
+esphome:
+  project:
+    name: m5stack.stopwatch-hmi
+    version: "2026.12.24.6"
+dashboard_import:
+  package_import_url: github://${stopwatch_repo}/common/stopwatch-hmi/stopwatch-hmi-base.yaml@${stopwatch_ref}

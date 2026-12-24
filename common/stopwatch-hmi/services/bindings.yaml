@@ -1,0 +1,62 @@
+# M5Stack StopWatch configuration: services/bindings.yaml
+
+text:
+  - platform: template
+    id: target_light
+    name: "Light Entity ID"
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+
+  - platform: template
+    id: target_fan
+    name: "Fan Entity ID"
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+
+  - platform: template
+    id: target_climate
+    name: "AC Entity ID"
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+
+  - platform: template
+    id: target_media_player
+    name: "Music Entity ID"
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+
+  - platform: template
+    id: target_watch_speaker
+    name: "Watch Speaker Entity ID"
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+
+  - platform: template
+    id: target_camera
+    name: "Camera Entity ID"
+    mode: text
+    entity_category: config
+    max_length: 100
+    optimistic: true
+    restore_value: true
+    initial_value: ""

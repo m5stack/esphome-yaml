@@ -1,0 +1,5 @@
+# M5Stack StopWatch configuration: services/camera.yaml
+
+stopwatch_hw:
+  camera_frame_interval: 33ms
+  camera_stale_timeout: 7s
