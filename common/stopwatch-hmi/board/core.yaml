@@ -2,7 +2,7 @@
 
 esphome:
   name: m5-stopwatch
-  friendly_name: M5Stack StopWatch
+  friendly_name: M5Stack StopWatch HMI
   name_add_mac_suffix: true
   build_flags: ["-DLV_DRAW_SW_SUPPORT_A8=1", "-DLV_DRAW_SW_SUPPORT_RGB565A8=1"]
   includes: [../include/stopwatch_board.h, ../include/stopwatch_network.h, ../include/stopwatch_ui.h]
