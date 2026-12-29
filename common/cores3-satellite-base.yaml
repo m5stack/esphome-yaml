@@ -57,7 +57,7 @@ substitutions:
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
-  min_version: 2026.11.0
+  min_version: 2026.12.0
   name_add_mac_suffix: true
   on_boot:
     - priority: 600
@@ -165,57 +165,67 @@ spi:
     mosi_pin: GPIO37
 
 external_components:
-  - source: github://m5stack/esphome-yaml/components
-    components: [axp2101, aw88298, aw9523b ]
+  # The fork exposes PMIC rails through the regulator platform.
+  - source: github://m5stack/esphome@feat-axp
+    components: [axp_base, axp2101, regulator]
     refresh: 0s
 
+  # The fork supports interrupt-driven expander inputs.
+  - source: github://m5stack/esphome@feat-aw9523b
+    components: [aw9523b]
+    refresh: 0s
+
+  # feat-awinic-amp: aw88298 with reset pin, I2S frame, boost/AGC and entities
+  - source: github://m5stack/esphome@feat-awinic-amp
+    components: [aw88298]
+    refresh: 0s
 
 # PMU
 sensor:
   - platform: axp2101
-    id: axp2101_sensor
     battery_level:
       name: "Battery Level"
     battery_voltage:
       name: "Battery Voltage"
-    axp_temperature:
+    die_temperature:
       name: "AXP2101 Temperature"
-    battery_charging:
-      name: "Battery Charging"
-    
+
 axp2101:
   id: axp2101_pmu
   i2c_id: bsp_bus
 
-# IO Expander
+# Enable the existing audio and camera rails before the codecs initialize.
+regulator:
+  - platform: axp2101
+    axp_id: axp2101_pmu
+    always_on: true
+    rails:
+      - id: rail_aldo1
+        rail: ALDO1
+        voltage: 1800mV   # AW88298 DVDD
+      - id: rail_aldo2
+        rail: ALDO2
+        voltage: 3300mV   # ES7210 / AW88298 PVDD
+      - id: rail_bldo1
+        rail: BLDO1
+        voltage: 2800mV   # camera AVDD
+      - id: rail_bldo2
+        rail: BLDO2
+        voltage: 1500mV   # camera DVDD
+
 aw9523b:
   id: aw9523b_hub
   i2c_id: bsp_bus
   p0_drive_mode: PUSH_PULL
+  interrupt_pin: GPIO21
 
 output:
+  # DLDO1: LCD backlight
   - platform: axp2101
-    type: range
-    channel: DLDO1
     id: lcd_backlight_output
+    rail: DLDO1
     min_voltage: 2600
     max_voltage: 3300
-
-  - platform: axp2101
-    channel: ALDO1
-    voltage: 1800
-
-  - platform: axp2101
-    channel: ALDO2
-    voltage: 3300
-  
-  - platform: axp2101
-    channel: BLDO1
-    voltage: 2800
-  
-  - platform: axp2101
-    channel: BLDO2
-    voltage: 1500
 
 light:
   - platform: monochromatic
@@ -229,6 +239,10 @@ light:
 # some aw9523b inputs (handle interrupts)
 # and other binary sensors
 binary_sensor:
+  - platform: axp2101
+    battery_charging:
+      name: "Battery Charging"
+
   - platform: gpio
     name: "ES_INT P0_3"
     pin:
@@ -281,7 +295,34 @@ audio_dac:
   - platform: aw88298
     id: aw88298_dac
     i2c_id: bsp_bus
+    address: 0x36
+    # The amplifier driver controls active-low reset through the expander.
+    reset_pin:
+      aw9523b_id: aw9523b_hub
+      number: 2
+    # Frame the amplifier receives (also resolvable from the speaker).
     sample_rate: 48000
+    bits_per_sample: 16bit
+    i2s_format: i2s
+    i2s_channel: left
+    slot_bits: 16
+    slot_count: 2
+    ws_pulse: slot
+    hdcc: true
+    input_attenuation: false
+    volume_min_db: -96dB
+    volume_max_db: 0dB
+    initial_volume: 100%
+    update_interval: 60s
+    # Feed-forward boost. 5.0 V matches M5's esp_codec_dev setup and keeps the
+    # 1 W speaker within what the cell can deliver.
+    boost:
+      mode: smart_boost_2
+      voltage: 5.0V
+      current_limit: 3.5A
+      deglitch: 21.3ms
+      attack_threshold: 30%
+      release_threshold: 15%
 
 microphone:
   - platform: i2s_audio
@@ -299,6 +340,8 @@ speaker:
     dac_type: external
     i2s_dout_pin: GPIO13
     audio_dac: aw88298_dac
+    sample_rate: 48000
+    bits_per_sample: 16bit
 
 media_player:
   - platform: speaker
@@ -367,10 +410,14 @@ micro_wake_word:
       internal: true
   vad:
   on_wake_word_detected:
-    - script.execute:
-        id: play_sound
-        priority: true
-        sound_file: !lambda return id(wake_word_triggered_sound);
+    - media_player.stop:
+        id: va_media_player
+        announcement: true
+    - media_player.speaker.play_on_device_media_file:
+        id: va_media_player
+        media_file: wake_word_triggered_sound
+        announcement: true
+    - script.execute: stop_wake_word
 
     - wait_until:
         condition:
@@ -473,10 +520,14 @@ voice_assistant:
         condition:
           - lambda: return code == "cloud-auth-failed";
         then:
-          - script.execute:
-              id: play_sound
-              priority: true
-              sound_file: !lambda return id(error_cloud_expired);
+          - media_player.stop:
+              id: va_media_player
+              announcement: true
+          - media_player.speaker.play_on_device_media_file:
+              id: va_media_player
+              media_file: error_cloud_expired
+              announcement: true
+          - script.execute: stop_wake_word
           - script.execute: draw_display
 
   on_client_connected:
@@ -492,15 +543,6 @@ voice_assistant:
 
 
 switch:
-  - platform: gpio
-    name: "AW RST P0_2"
-    pin:
-      aw9523b_id: aw9523b_hub
-      number: 2
-    internal: true
-    restore_mode: RESTORE_DEFAULT_ON
-    disabled_by_default: true
-
   - platform: gpio
     name: "CAM RST P1_0"
     pin:
@@ -807,25 +849,6 @@ script:
             - lambda: id(voice_assistant_phase) = ${voice_assist_idle_phase_id};
           else:
             - lambda: id(voice_assistant_phase) = ${voice_assist_muted_phase_id};
-
-  - id: play_sound
-    parameters:
-      priority: bool
-      sound_file: "audio::AudioFile*"
-    then:
-      - lambda: |-
-          if (priority) {
-            id(va_media_player)
-              ->make_call()
-              .set_command(media_player::MediaPlayerCommand::MEDIA_PLAYER_COMMAND_STOP)
-              .set_announcement(true)
-              .perform();
-          }
-          if ( (id(va_media_player).state != media_player::MediaPlayerState::MEDIA_PLAYER_STATE_ANNOUNCING ) || priority) {
-            id(va_media_player)
-              ->play_file(sound_file, true, false);
-          }
-      - script.execute: stop_wake_word
 
 image:
   - platform: file
